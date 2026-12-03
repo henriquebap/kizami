@@ -169,6 +169,11 @@ Events the person follows but doesn't keep in their calendar (Buffalo Bills, F1,
 - **IMSA, one reminder per race** (#13): the IMSA calendar has an all-day event for the weekend and the timed race inside it. `Categoria.marcar` makes the all-day event a "Weekend" session (in the box, no reminder) when a timed race starts within 4 days of it; WEC, all-day only, is unchanged.
 - **Do Not Disturb shortcuts in Settings** (#14): with the option on, Settings › Timer shows each shortcut as created, not created yet, or couldn't check (the list didn't answer, came back empty while Shortcuts syncs, or hit its cap). It reads `shortcuts list` through `AtalhosApple.recarregar` when Settings open and when the option turns on, plus a "Check again" button.
 
+### v0.19
+
+- **Home grows sideways:** past 280 pt of grid the open island goes from 2 tracks (380 pt) to 4 (730 pt) instead of running down the screen. Each wide card (music, notices, the day) sits beside a widget pair, the rest go in pairs, and both halves of a line share the taller one's height, so the corners line up. With little on it, the island is as before.
+- **Every widget answers a click:** weather expands into the next 6 hours (symbol, temperature, chance of rain; the forecast now asks Open-Meteo for two days and the hourly weather code, so the night still has hours ahead); Claude expands into the session list, each row bringing its session forward; the sports box expands into the next 5 events of the source on screen, the ones with an ESPN page opening it; Reminders opens the Reminders app; Mac opens System Settings › Battery. Every clickable card lights up under the cursor.
+
 ### Next
 
 Later: Kanji's live mic level (it needs Kanji, which would post a level, never text, on the existing protocol), new screenshots in `docs/`, and focusing a session in VS Code or the Claude app if a link that picks the right window gets documented.

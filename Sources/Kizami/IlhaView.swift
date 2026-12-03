@@ -89,6 +89,9 @@ extension Aba {
         switch expansaoAtual(estado, f) {
         case .agenda: g.abertaComAba(alturaDaAgendaExpandida(estado, f.agenda))
         case .musica: g.abertaComAba(Geometria.alturaMusica(barra: f.tocando.app.map(Controle.sabeControlar) == true))
+        case .tempo: g.abertaComAba(Geometria.alturaExpandida(Geometria.alturaDasHoras))
+        case .claude: g.abertaComAba(Geometria.alturaListaExpandida(f.claude.sessoes.count))
+        case .interesse: g.abertaComAba(InteresseExpandido.altura(f.interesses))
         case nil: g.aberta(painelAtual(f))
         }
     case .atalhos: g.abertaComAba(Geometria.alturaComFileira(f.atalhosApple.escolhidos.count))
@@ -107,6 +110,9 @@ extension Aba {
     return switch estado.expandido {
     case .agenda: f.agenda.acesso == .permitido ? .agenda : nil
     case .musica: f.tocando.app != nil ? .musica : nil
+    case .tempo: f.tempo.previsao != nil ? .tempo : nil
+    case .claude: !f.claude.sessoes.isEmpty ? .claude : nil
+    case .interesse: InteresseExpandido.fonte(f.interesses) != nil ? .interesse : nil
     case nil: nil
     }
 }
@@ -340,6 +346,12 @@ struct IlhaView: View {
                                 AgendaExpandida(estado: estado, agenda: fontes.agenda, espaco: espaco) { alternar(.agenda) }
                             case .musica:
                                 MusicaExpandida(estado: estado, tocando: tocando, espaco: espaco) { alternar(.musica) }
+                            case .tempo:
+                                TempoExpandido(tempo: fontes.tempo, espaco: espaco) { alternar(.tempo) }
+                            case .claude:
+                                SessoesExpandidas(sessoes: fontes.claude, estado: estado, espaco: espaco) { alternar(.claude) }
+                            case .interesse:
+                                InteresseExpandido(interesses: fontes.interesses, estado: estado, espaco: espaco) { alternar(.interesse) }
                             case nil:
                                 InicioEmGrade(estado: estado, fontes: fontes, painel: painelAtual(fontes), espaco: espaco,
                                               alternar: alternar)

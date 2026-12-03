@@ -46,6 +46,24 @@ import Foundation
              Painel(E(tocando: true, tempo: true, agenda: true)).altura, Painel.altura(.musica) + Painel.espaco + Painel.alturaWidget)
     conferir("janela cabe o Início mais alto e a sombra",
              mac.janela.height - Geometria.sombra >= mac.aberta(Painel.maior).height, true)
+    let cheio = Painel(E(tocando: true, tempo: true, agenda: true, lembretes: 1, interesse: true, mac: true))
+    conferir("pouca coisa fica em pé, 2 trilhos", Painel(E(tocando: true, tempo: true, agenda: true)).largo, false)
+    conferir("muita coisa: o destaque com um par ao lado, o resto aos pares", cheio.linhas,
+             [[.larga(.musica), .dupla(.tempo, .agenda)], [.dupla(.lembretes, .interesse), .dupla(.mac, .timer)]])
+    conferir("larga: cada linha tem a altura da metade mais alta", cheio.altura, 2 * Painel.alturaWidget + Painel.espaco)
+    conferir("larga: a ilha soma dois trilhos e o espaço", mac.aberta(cheio).width, 380 + 340 + 10)
+    conferir("avisos e música: cada largo com um par, a bandeja na linha toda",
+             Painel(E(tocando: true, tempo: true, agenda: true, lembretes: 1, atividades: 3, bandeja: true)).linhas,
+             [[.larga(.musica), .dupla(.tempo, .agenda)], [.larga(.atividades(3)), .dupla(.lembretes, .timer)], [.larga(.bandeja)]])
+    conferir("largos sobrando ficam lado a lado", Painel.emLinhas([.larga(.dia(eventos: 3)), .larga(.atividades(3))]),
+             [[.larga(.dia(eventos: 3)), .larga(.atividades(3))]])
+    conferir("o Início mais cheio fica bem mais baixo que em pé", Painel.maior.altura < Painel.pilha(Painel.maior.fileiras) * 0.7, true)
+    conferir("a janela cabe o Início largo", mac.janela.width - 2 * Geometria.sombra >= mac.aberta(Painel.maior).width, true)
+    conferir("expandido: o topo e uma linha por sessão, até 5", Geometria.alturaListaExpandida(9),
+             Geometria.alturaExpandida(Geometria.alturaLinhas(5)))
+    conferir("a janela cabe o maior expandido",
+             mac.janela.height - Geometria.sombra >= mac.abertaComAba(Geometria.alturaListaExpandida(9)).height, true)
+    conferir("um cartão só nunca fica largo", Painel(E(eventosHoje: 3)).largo, false)
     conferir("aba de atalhos: cabeçalho e a fileira", mac.abertaAtalhos, CGSize(width: 380, height: 32 + 8 + 26 + 10 + 62 + Painel.margem))
     conferir("botão da asa: o lado direito da compacta, 20 pt com 4 de folga",
              mac.botaoDaAsa(mac.compacta), CGRect(x: 621.5 + 269 - 8 - 8 - 20 - 4, y: 950 + 6 - 4, width: 28, height: 28))

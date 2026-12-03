@@ -28,7 +28,7 @@ final class EstadoIlha {
     /// O dedo na barra da música: a fração em que ela está, até soltar e pular para lá.
     var arrastandoEm: Double?
 
-    enum Expansao: Equatable { case agenda, musica }
+    enum Expansao: Equatable { case agenda, musica, tempo, claude, interesse }
 
     init(geometria: Geometria) {
         self.geometria = geometria

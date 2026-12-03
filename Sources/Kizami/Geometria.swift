@@ -78,10 +78,14 @@ struct Geometria: Equatable {
                       height: faixaDoTopo + n * Self.alturaLinha + (n - 1) * Self.espacoLinha + 6)
     }
 
-    /// Com o cursor em cima: o Início em grade, uma fileira embaixo da outra.
+    /// Com o cursor em cima: o Início em grade, de 2 trilhos ou, com muita coisa, de 4.
     func aberta(_ painel: Painel) -> CGSize {
-        abertaComAba(painel.altura)
+        let base = abertaComAba(painel.altura)
+        return CGSize(width: base.width + (painel.largo ? Self.colunaExtra : 0), height: base.height)
     }
+
+    /// O que a grade larga soma à largura: mais dois trilhos (a aberta sem as margens) e o espaço entre as metades.
+    static let colunaExtra: CGFloat = larguraAberta - 2 * Painel.margem + Painel.espaco
 
     /// A aba de atalhos: o cabeçalho e a fileira.
     var abertaAtalhos: CGSize { abertaComAba(Self.alturaAtalhos) }
@@ -115,6 +119,15 @@ struct Geometria: Equatable {
         let grade = semanas <= 1 ? alturaDaFaixa : 14 + CGFloat(semanas) * alturaDaFileiraDoMes
         return 10 + 24 + 8 + grade + 8 + alturaDaLista(itens: eventos) + 10
     }
+
+    /// Um widget que cresceu no lugar (`Expandido`): o topo de 24 pt e o conteúdo.
+    static func alturaExpandida(_ conteudo: CGFloat) -> CGFloat { 10 + 24 + 8 + conteudo + 10 }
+    /// Uma lista expandida (as sessões do Claude, A seguir): uma linha por item, até 5; mais que isso a ilha desceria
+    /// de novo. Vazia, a altura de uma linha.
+    static let maximoExpandido = 5
+    static func alturaListaExpandida(_ itens: Int) -> CGFloat { alturaExpandida(alturaLinhas(max(1, min(itens, maximoExpandido)))) }
+    /// O tempo expandido: uma coluna por hora (a hora, o símbolo, a temperatura e a chuva).
+    static let alturaDasHoras: CGFloat = 72
 
     /// Uma aba que não é o Início: o cabeçalho e o conteúdo dela (atalhos, Kanji).
     func abertaComAba(_ conteudo: CGFloat) -> CGSize {
@@ -224,6 +237,16 @@ struct Painel: Equatable, Sendable {
     static let maximoWidgets = 6
 
     let fileiras: [Fileira]
+    /// As fileiras como aparecem na tela. Em pé (2 trilhos), uma `Fileira` por linha. Larga (4 trilhos), duas metades
+    /// lado a lado: cada cartão largo com um par de widgets à direita, e o que sobrar aos pares. Uma metade sozinha
+    /// (e a bandeja) ocupa a linha toda.
+    let linhas: [[Fileira]]
+    /// 4 trilhos em vez de 2: a ilha cresce para os lados em vez de descer.
+    var largo: Bool { linhas.contains { $0.count > 1 } }
+
+    /// Acima disso a grade em pé descia demais (o dia com eventos e mais duas fileiras de widgets passava de meia tela),
+    /// e a ilha cresce para os lados. ~ o destaque da música e duas fileiras de widgets.
+    static let alturaMaximaEmPe: CGFloat = 280
 
     init(_ e: Entrada) {
         // O destaque: quem pede ação primeiro (o Claude parado esperando), depois o que tem hora (a reunião), depois
@@ -255,6 +278,21 @@ struct Painel: Equatable, Sendable {
         }
         if e.bandeja { f.append(.larga(.bandeja)) }
         fileiras = f
+        linhas = Self.emLinhas(f)
+    }
+
+    /// As linhas da grade. Larga só quando em pé passaria de `alturaMaximaEmPe`; cada linha tem a altura da metade mais
+    /// alta, e a outra estica até ela: os cantos se alinham, sem coluna torta nem buraco embaixo.
+    static func emLinhas(_ f: [Fileira]) -> [[Fileira]] {
+        guard pilha(f) > alturaMaximaEmPe else { return f.map { [$0] } }
+        let bandeja = f.filter { $0 == .larga(.bandeja) }
+        let largos = f.filter { if case .larga(let l) = $0 { l != .bandeja } else { false } }
+        let widgets = f.filter { if case .larga = $0 { false } else { true } }
+        // O destaque fica em cima à esquerda, como na leitura; um dos dois lados sobra, e o que sobra vai aos pares.
+        let sobra = largos.count > widgets.count ? Array(largos.dropFirst(widgets.count)) : Array(widgets.dropFirst(largos.count))
+        let pares = zip(largos, widgets).map { [$0, $1] }
+        let resto = stride(from: 0, to: sobra.count, by: 2).map { Array(sobra[$0..<min($0 + 2, sobra.count)]) }
+        return pares + resto + bandeja.map { [$0] }
     }
 
     // A régua do Início. Todo espaço sai daqui: com cada cartão medindo o seu, a ilha parecia jogada.
@@ -284,15 +322,21 @@ struct Painel: Equatable, Sendable {
     static let reguaDoDia: CGFloat = 34
     static let linhaDoDia: CGFloat = 22
 
-    /// A altura da grade, sem o cabeçalho.
+    /// A altura da grade, sem o cabeçalho: cada linha com a altura da metade mais alta.
     var altura: CGFloat {
-        let alturas = fileiras.map { fileira -> CGFloat in
-            switch fileira {
-            case .dupla, .sozinha: Self.alturaWidget
-            case .larga(let largo): Self.altura(largo)
-            }
-        }
+        let alturas = linhas.map(Self.altura)
         return alturas.reduce(0, +) + CGFloat(max(alturas.count - 1, 0)) * Self.espaco
+    }
+
+    static func altura(_ linha: [Fileira]) -> CGFloat { linha.map(altura).max() ?? 0 }
+
+    static func altura(_ fileira: Fileira) -> CGFloat {
+        if case .larga(let largo) = fileira { altura(largo) } else { alturaWidget }
+    }
+
+    /// Fileiras empilhadas com o espaço entre elas.
+    static func pilha<C: Collection<Fileira>>(_ f: C) -> CGFloat {
+        f.map(altura).reduce(0, +) + CGFloat(max(f.count - 1, 0)) * espaco
     }
 
     /// O cartão largo: a folga, a linha de destaque e, quando há, a fileira dos botões.
@@ -314,7 +358,7 @@ struct Painel: Equatable, Sendable {
             + (eventos > 0 ? espaco + CGFloat(min(eventos, 3)) * linhaDoDia : 0) + folga
     }
 
-    /// O Início mais alto possível, para a janela caber qualquer estado.
+    /// O Início mais alto (e, em duas colunas, mais largo) possível, para a janela caber qualquer estado.
     static var maior: Painel {
         Painel(Entrada(sessoes: 3, timer: true, eventosHoje: 3, lembretes: 3, interesse: true, mac: true,
                        atividades: Geometria.maximoLinhas, bandeja: true))

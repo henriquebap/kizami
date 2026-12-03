@@ -159,6 +159,17 @@ final class Mac {
     }
 
     /// Traz o app para frente. É o clique da pessoa que pede; o Kizami continua sem foco.
+    /// Abre um app do sistema pelo bundle id fixo (Lembretes), mesmo se não estiver aberto. Nunca um id vindo de fora.
+    static func abrirApp(_ bundle: String) {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
+    }
+
+    /// Os Ajustes do Sistema na Bateria: endereço fixo, como os de Privacidade dos Ajustes do Kizami.
+    static func abrirBateria() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension") { NSWorkspace.shared.open(url) }
+    }
+
     static func ativar(_ bundle: String) {
         guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return }
         // Como em `Claude.focar`: a ativação cooperativa pode recusar um app inativo; o Launch Services não.

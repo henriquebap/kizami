@@ -769,6 +769,18 @@ final class Interesses {
     }
 
     /// O clique no lembrete ou na linha da ilha: a página do jogo na ESPN. Evento de calendário ICS não tem página.
+    /// Os próximos de uma fonte, para a box expandida. `porFonte` não é observado: a lista é lida ao expandir e
+    /// ao redesenhar, o que basta para uma agenda que muda a cada 6 horas.
+    func agenda(de fonte: Seguido, agora: Date) -> [EventoInteresse] {
+        Self.agenda(porFonte[fonte] ?? [], agora: agora)
+    }
+
+    /// Até `maximo` eventos que ainda não começaram, dentro do horizonte da box, o mais perto primeiro.
+    static func agenda(_ eventos: [EventoInteresse], agora: Date, maximo: Int = 5) -> [EventoInteresse] {
+        Array(eventos.filter { $0.inicio > agora && $0.inicio.timeIntervalSince(agora) <= EventoInteresse.horizonteDaBox }
+            .sorted { ($0.inicio, $0.titulo) < ($1.inicio, $1.titulo) }.prefix(maximo))
+    }
+
     func abrir(_ evento: EventoInteresse) {
         guard let link = evento.link, link.scheme == "https", link.host() == "www.espn.com" else { return }
         NSWorkspace.shared.open(link)

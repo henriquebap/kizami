@@ -83,10 +83,13 @@ private struct PilulaDeSessao: View {
 struct WidgetSessoes: View {
     let sessoes: SessoesClaude
     let estado: EstadoIlha
+    let espaco: Namespace.ID
+    /// Clique: a lista das sessões expande no lugar, e cada linha traz a dela para frente.
+    let aoClicar: () -> Void
 
     var body: some View {
         let lista = sessoes.sessoes
-        Quadro(id: "sessoes", estado: estado, acao: lista.first.map { primeira in { sessoes.focar(primeira) } }) {
+        Quadro(id: "sessoes", estado: estado, acao: aoClicar, espaco: espaco) {
             Cabeca(rotulo: Text(verbatim: "Claude"), simbolo: "sparkles", cor: .orange)
             Valor {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -100,6 +103,35 @@ struct WidgetSessoes: View {
                         .help(Text(verbatim: "\(sessao.pasta): \(sessao.estado.rotulo)"))
                 }
                 Text(verbatim: lista.map(\.pasta).joined(separator: ", "))
+            }
+        }
+    }
+}
+
+/// As sessões que cresceram do quadro: uma linha cada, com o estado, a pasta e há quanto tempo. Clique numa linha:
+/// o app dela vem para frente (no Terminal e no iTerm2, a aba certa; no app Claude, só o app, ver `focar`).
+struct SessoesExpandidas: View {
+    let sessoes: SessoesClaude
+    let estado: EstadoIlha
+    let espaco: Namespace.ID
+    let aoRecolher: () -> Void
+
+    var body: some View {
+        let lista = sessoes.sessoes
+        Expandido(id: "sessoes", titulo: Text(verbatim: "Claude Code"), simbolo: "sparkles", cor: .orange,
+                  altura: Geometria.alturaListaExpandida(lista.count), espaco: espaco, aoRecolher: aoRecolher) {
+            Text(lista.count == 1 ? "1 sessão" : "\(lista.count) sessões").font(Tipo.legenda).foregroundStyle(.secondary)
+        } conteudo: {
+            VStack(spacing: Geometria.espacoLinha) {
+                ForEach(lista.prefix(Geometria.maximoExpandido)) { sessao in
+                    // verbatim: o nome da pasta vem de fora.
+                    LinhaExpandida(id: "sessao-\(sessao.id)", estado: estado, titulo: Text(verbatim: sessao.pasta),
+                                   detalhe: Text(verbatim: sessao.estado.rotulo), acao: { sessoes.focar(sessao) }) {
+                        Circle().fill(sessao.estado.cor).frame(width: 7, height: 7)
+                    } fim: {
+                        Text(sessao.desde, style: .relative)
+                    }
+                }
             }
         }
     }

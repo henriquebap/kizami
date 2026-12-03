@@ -104,6 +104,13 @@ struct HoraPrevista: Equatable, Sendable {
     let temperatura: Double
     /// 0 a 100. Nil quando o Open-Meteo não tem o dado para o lugar.
     let chuva: Int?
+    /// Código WMO da hora, para o símbolo da previsão expandida. Nil sem o dado.
+    var codigo: Int? = nil
+
+    /// Sem `is_day` por hora: das 6 h às 18 h conta como dia. Errar o sol por uma hora só troca a lua pelo sol.
+    func simbolo(calendario: Calendar = .current) -> String? {
+        codigo.map { Previsao.simbolo(codigo: $0, dia: (6..<18).contains(calendario.component(.hour, from: hora))) }
+    }
 }
 
 /// Um trecho listrado da linha do tempo: chuva provável de `inicio` a `fim`, com a maior chance dele.
@@ -157,6 +164,7 @@ enum OpenMeteo {
             let time: [Double]
             let temperature_2m: [Double?]
             let precipitation_probability: [Int?]?
+            let weather_code: [Int?]?
         }
         let current: Atual
         let daily: Diaria
@@ -188,9 +196,10 @@ enum OpenMeteo {
             URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min,precipitation_probability_max"),
             // O "hoje" da máxima e da mínima é o dia do lugar, não o do fuso do Mac.
             URLQueryItem(name: "timezone", value: "auto"),
-            URLQueryItem(name: "forecast_days", value: "1"),
-            // As 24 horas do dia do lugar (o `forecast_days` acima), para a linha do tempo do cartão do dia.
-            URLQueryItem(name: "hourly", value: "temperature_2m,precipitation_probability"),
+            // Dois dias: a máxima e a mínima são as do primeiro (hoje); as horas de amanhã deixam a previsão expandida
+            // ter as próximas horas mesmo à noite. A linha do tempo do cartão do dia corta no dia dela.
+            URLQueryItem(name: "forecast_days", value: "2"),
+            URLQueryItem(name: "hourly", value: "temperature_2m,precipitation_probability,weather_code"),
             // 8 quartos de hora a partir do atual: cobre a janela de 1 h do aviso de chuva com folga.
             URLQueryItem(name: "minutely_15", value: "precipitation"),
             URLQueryItem(name: "forecast_minutely_15", value: "8"),
@@ -232,13 +241,23 @@ enum OpenMeteo {
     static func horas(_ horaria: RespostaPrevisao.Horaria?) -> [HoraPrevista] {
         guard let horaria else { return [] }
         let chances = horaria.precipitation_probability ?? Array(repeating: nil, count: horaria.time.count)
+        let codigos = horaria.weather_code ?? Array(repeating: nil, count: horaria.time.count)
         guard horaria.time.count == horaria.temperature_2m.count, horaria.time.count == chances.count,
+              horaria.time.count == codigos.count,
               horaria.time.allSatisfy(\.isFinite),
               horaria.temperature_2m.allSatisfy({ $0.map { $0.isFinite && temperaturas.contains($0) } ?? true }),
-              chances.allSatisfy({ $0.map { (0...100).contains($0) } ?? true }) else { return [] }
-        return zip(horaria.time, zip(horaria.temperature_2m, chances)).compactMap { tempo, valores in
-            valores.0.map { HoraPrevista(hora: Date(timeIntervalSince1970: tempo), temperatura: $0, chuva: valores.1) }
+              chances.allSatisfy({ $0.map { (0...100).contains($0) } ?? true }),
+              codigos.allSatisfy({ $0.map { (0...99).contains($0) } ?? true }) else { return [] }
+        return horaria.time.indices.compactMap { i in
+            horaria.temperature_2m[i].map {
+                HoraPrevista(hora: Date(timeIntervalSince1970: horaria.time[i]), temperatura: $0, chuva: chances[i], codigo: codigos[i])
+            }
         }
+    }
+
+    /// As próximas `n` horas a partir da hora em curso, para a previsão expandida.
+    static func proximas(_ horas: [HoraPrevista], agora: Date, n: Int = 6) -> [HoraPrevista] {
+        Array(horas.filter { $0.hora > agora - 3600 }.sorted { $0.hora < $1.hora }.prefix(n))
     }
 
     /// A série com o início de cada quarto de hora. Vazia se vier torta (tamanhos diferentes, número impossível):
