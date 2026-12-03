@@ -130,7 +130,6 @@
 "Bloquear a tela" = "Lock the screen";
 "Atalhos pedem Acessibilidade" = "Shortcuts need Accessibility";
 "Clique para liberar o Kizami" = "Click to allow Kizami";
-"Abrir na ESPN" = "Open on ESPN";
 "Limpar" = "Clear";
 "Tirar todos os avisos da ilha" = "Remove every activity from the island";
 "Tirar da ilha" = "Remove from the island";
@@ -319,3 +318,7 @@
 "Criado" = "Created";
 "Falta criar" = "Not created yet";
 "Não deu para conferir" = "Couldn't check";
+
+/* v0.19: widgets que expandem no lugar */
+"1 sessão" = "1 session";
+"%lld sessões" = "%lld sessions";

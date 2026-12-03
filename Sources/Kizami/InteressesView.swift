@@ -5,12 +5,15 @@ import SwiftUI
 struct WidgetInteresse: View {
     @Bindable var interesses: Interesses
     let estado: EstadoIlha
+    let espaco: Namespace.ID
+    /// Clique: os próximos da fonte à vista expandem no lugar; dali, a ESPN quando há link.
+    let aoClicar: () -> Void
 
     var body: some View {
         let eventos = interesses.proximos
         if let primeiro = eventos.first {
             let atual = eventos.first { $0.fonte == interesses.fonteNaBox } ?? primeiro
-            Quadro(id: "interesse", estado: estado, acao: { interesses.abrir(atual) }) {
+            Quadro(id: "interesse", estado: estado, acao: aoClicar, espaco: espaco) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 0) {
                         ForEach(eventos, id: \.fonte) { evento in
@@ -26,7 +29,6 @@ struct WidgetInteresse: View {
                     if eventos.count > 1 { pontos(eventos, atual: atual) }
                 }
             }
-            .help(atual.link == nil ? "" : String(localized: "Abrir na ESPN"))
         }
     }
 
@@ -95,7 +97,7 @@ struct WidgetInteresse: View {
         }
     }
 
-    private static func cor(_ fonte: Seguido) -> Color {
+    static func cor(_ fonte: Seguido) -> Color {
         switch fonte {
         case .espnTime: .blue
         case .f1: .red
@@ -212,5 +214,52 @@ struct AjustesInteresses: View {
         interesses.adicionar(seguido)
         formulario.calendario = ""
         formulario.calendarioInvalido = false
+    }
+}
+
+/// A box que cresceu: os próximos da fonte que estava à vista (a F1 com os treinos, os jogos do time), até cinco.
+/// Clique numa linha com página na ESPN: abre a página (`Interesses.abrir` confere o host).
+struct InteresseExpandido: View {
+    let interesses: Interesses
+    let estado: EstadoIlha
+    let espaco: Namespace.ID
+    let aoRecolher: () -> Void
+
+    /// A fonte da box, ou a primeira.
+    @MainActor static func fonte(_ interesses: Interesses) -> Seguido? {
+        let proximos = interesses.proximos
+        return (proximos.first { $0.fonte == interesses.fonteNaBox } ?? proximos.first)?.fonte
+    }
+
+    @MainActor static func altura(_ interesses: Interesses) -> CGFloat {
+        let n = fonte(interesses).map { interesses.agenda(de: $0, agora: .now).count } ?? 0
+        return Geometria.alturaListaExpandida(n)
+    }
+
+    var body: some View {
+        if let fonte = Self.fonte(interesses) {
+            Expandido(id: "interesse", titulo: Text(verbatim: interesses.nome(de: fonte)), simbolo: fonte.simbolo,
+                      cor: WidgetInteresse.cor(fonte), altura: Self.altura(interesses), espaco: espaco, aoRecolher: aoRecolher) {
+                TimelineView(.everyMinute) { contexto in
+                    VStack(spacing: Geometria.espacoLinha) {
+                        ForEach(interesses.agenda(de: fonte, agora: contexto.date)) { evento in
+                            // verbatim: título e sessão vêm da ESPN ou de um calendário de fora.
+                            LinhaExpandida(id: "evento-\(evento.id)", estado: estado,
+                                           titulo: Text(verbatim: evento.sessao ?? evento.titulo),
+                                           detalhe: evento.sessao == nil ? nil : Text(verbatim: evento.titulo),
+                                           acao: evento.link == nil ? nil : { interesses.abrir(evento) }) {
+                                Image(systemName: evento.sessao == nil ? "flag.checkered" : "stopwatch")
+                                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                            } fim: {
+                                HStack(spacing: 4) {
+                                    Text(verbatim: EventoInteresse.quando(evento, agora: contexto.date))
+                                    if evento.link != nil { Image(systemName: "arrow.up.right") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

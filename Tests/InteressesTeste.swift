@@ -152,6 +152,8 @@ import Foundation
                                 fonte: .categoria(.imsa))]
     conferir("IMSA: o dia inteiro com a corrida dentro não lembra; sem corrida com hora, lembra",
              Categoria.marcar(imsa).map { $0.sessao ?? "corrida" }, ["Fim de semana", "Classificação", "corrida", "corrida"])
+    conferir("box expandida: só os que faltam, no horizonte, em ordem, até 5",
+             Interesses.agenda(imsa, agora: utc("2026-10-01T12:00Z")).map(\.id), ["b", "c"])
     conferir("categoria sem placar da ESPN",
              Placar.idESPN(EventoInteresse(id: "ics-1795000000-abc", titulo: "WTSC Race", inicio: .now,
                                            fonte: .categoria(.imsa))), nil)

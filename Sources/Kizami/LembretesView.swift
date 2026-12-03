@@ -36,7 +36,8 @@ struct WidgetLembretes: View {
     let estado: EstadoIlha
 
     var body: some View {
-        Quadro(id: "lembretes", estado: estado) {
+        // Clique fora dos círculos: o app Lembretes, para ver o resto ou editar.
+        Quadro(id: "lembretes", estado: estado, acao: { Mac.abrirApp("com.apple.reminders") }) {
             Cabeca(rotulo: Text("Lembretes"), simbolo: "checklist", cor: .yellow)
             TimelineView(.everyMinute) { contexto in
                 VStack(alignment: .leading, spacing: 2) {

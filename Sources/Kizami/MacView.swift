@@ -26,7 +26,8 @@ struct WidgetMac: View {
     let estado: EstadoIlha
 
     var body: some View {
-        Quadro(id: "mac", estado: estado) {
+        // Clique fora dos ícones: a Bateria nos Ajustes do Sistema (o que o quadro mais mostra).
+        Quadro(id: "mac", estado: estado, acao: Mac.abrirBateria) {
             Cabeca(rotulo: Text(verbatim: "Mac"))
             Valor {
                 if let bateria = mac.bateria { AnelDaBateria(bateria: bateria) }

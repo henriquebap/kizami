@@ -6,12 +6,15 @@ import SwiftUI
 struct WidgetTempo: View {
     let tempo: Tempo
     let estado: EstadoIlha
+    let espaco: Namespace.ID
+    /// Clique: a previsão hora a hora expande no lugar.
+    let aoClicar: () -> Void
     /// A partir daqui a chuva toma o lugar da máxima e da mínima.
     private static let chuvaProvavel = 50
 
     var body: some View {
         if let previsao = tempo.previsao {
-            Quadro(id: "tempo", estado: estado) {
+            Quadro(id: "tempo", estado: estado, acao: aoClicar, espaco: espaco) {
                 // verbatim: a cidade é a que a pessoa digitou.
                 Cabeca(rotulo: tempo.local.map { Text(verbatim: $0) } ?? Text("Agora"))
                 Valor {
@@ -54,5 +57,51 @@ struct WidgetTempo: View {
             },
             tempo.local,
         ].compactMap { $0 }.joined(separator: "\n")
+    }
+}
+
+/// O tempo que cresceu do quadro: as próximas horas, cada uma com o símbolo, a temperatura e a chance de chuva.
+/// Sem a série de horas (o Open-Meteo não mandou), a descrição e a máxima e a mínima.
+struct TempoExpandido: View {
+    let tempo: Tempo
+    let espaco: Namespace.ID
+    let aoRecolher: () -> Void
+
+    var body: some View {
+        if let previsao = tempo.previsao {
+            // verbatim: a cidade é a que a pessoa digitou.
+            Expandido(id: "tempo", titulo: tempo.local.map { Text(verbatim: $0) } ?? Text("Agora"),
+                      simbolo: previsao.simbolo, cor: .yellow, altura: Geometria.alturaExpandida(Geometria.alturaDasHoras),
+                      espaco: espaco, aoRecolher: aoRecolher) {
+                Text(verbatim: "↑\(Previsao.graus(previsao.maxima)) ↓\(Previsao.graus(previsao.minima))")
+                    .font(Tipo.legenda).monospacedDigit().foregroundStyle(.secondary)
+            } conteudo: {
+                TimelineView(.everyMinute) { contexto in
+                    let horas = OpenMeteo.proximas(previsao.horas, agora: contexto.date)
+                    if horas.isEmpty {
+                        Text(verbatim: previsao.descricao ?? Previsao.graus(previsao.temperatura))
+                            .font(Tipo.corpo).foregroundStyle(.secondary)
+                    } else {
+                        HStack(spacing: 0) {
+                            ForEach(horas, id: \.hora) { hora in coluna(hora, agora: contexto.date).frame(maxWidth: .infinity) }
+                        }
+                    }
+                }
+                .frame(height: Geometria.alturaDasHoras)
+            }
+        }
+    }
+
+    private func coluna(_ hora: HoraPrevista, agora: Date) -> some View {
+        VStack(spacing: 4) {
+            (hora.hora <= agora ? Text("Agora") : Text(hora.hora, format: .dateTime.hour()))
+                .font(Tipo.legenda).foregroundStyle(.secondary)
+            Image(systemName: hora.simbolo() ?? "thermometer.medium")
+                .symbolRenderingMode(.multicolor).font(.system(size: 16)).frame(height: 20)
+            Text(verbatim: Previsao.graus(hora.temperatura)).font(Tipo.titulo).monospacedDigit()
+            // A chance só quando há: 0% em seis colunas seria ruído.
+            Text(verbatim: hora.chuva.map { $0 >= 10 ? "\($0)%" : " " } ?? " ")
+                .font(Tipo.legenda).monospacedDigit().foregroundStyle(.cyan)
+        }
     }
 }

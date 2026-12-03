@@ -159,6 +159,14 @@ import Foundation
     conferir("horas: chance de 150% = vazia",
              horas(#"{"time":[1794884400],"temperature_2m":[18],"precipitation_probability":[150]}"#), [])
     conferir("horas: resposta sem hourly ainda vale", horas("null"), [])
+    let comCodigo = horas(#"{"time":[1794884400,1794931200],"temperature_2m":[18,25],"weather_code":[0,61]}"#)
+    conferir("horas: o código de cada hora", comCodigo?.map(\.codigo), [0, 61])
+    conferir("horas: símbolo da noite à meia-noite, chuva às 13 h", comCodigo?.map { $0.simbolo(calendario: sp) },
+             ["moon.stars.fill", "cloud.rain.fill"])
+    conferir("horas: código 150 = vazia", horas(#"{"time":[1794884400],"temperature_2m":[18],"weather_code":[150]}"#), [])
+    let dia = (0..<24).map { HoraPrevista(hora: h(Double($0)), temperatura: 20, chuva: 0) }
+    conferir("próximas: da hora em curso em diante", OpenMeteo.proximas(dia, agora: h(20.5)).map(\.hora), [h(20), h(21), h(22), h(23)])
+    conferir("próximas: no máximo 6", OpenMeteo.proximas(dia, agora: h(1)).count, 6)
 
     // Faixas: a chance de cada horário vale para a hora que termina nele.
     func serie(_ chances: [Int?]) -> [HoraPrevista] {

@@ -12,16 +12,12 @@ struct InicioEmGrade: View {
 
     var body: some View {
         VStack(spacing: Painel.espaco) {
-            ForEach(Array(painel.fileiras.enumerated()), id: \.element) { ordem, fileira in
-                Group {
-                    switch fileira {
-                    case .larga(let largo): self.largo(largo)
-                    case .dupla(let a, let b):
-                        HStack(spacing: Painel.espaco) { widget(a); widget(b) }
-                    case .sozinha(let w): widget(w)
-                    }
+            ForEach(Array(painel.linhas.enumerated()), id: \.element) { ordem, linha in
+                // As metades dividem a largura por igual e esticam até a altura da linha (os cartões usam maxHeight).
+                HStack(spacing: Painel.espaco) {
+                    ForEach(linha, id: \.self) { fileira($0).frame(maxWidth: .infinity, maxHeight: .infinity) }
                 }
-                .frame(height: altura(fileira))
+                .frame(height: Painel.altura(linha))
                 .entrada(ordem)
             }
         }
@@ -29,8 +25,13 @@ struct InicioEmGrade: View {
         .padding(.horizontal, Painel.margem - 10)
     }
 
-    private func altura(_ fileira: Painel.Fileira) -> CGFloat {
-        if case .larga(let largo) = fileira { Painel.altura(largo) } else { Painel.alturaWidget }
+    @ViewBuilder private func fileira(_ fileira: Painel.Fileira) -> some View {
+        switch fileira {
+        case .larga(let largo): self.largo(largo)
+        case .dupla(let a, let b):
+            HStack(spacing: Painel.espaco) { widget(a); widget(b) }
+        case .sozinha(let w): widget(w)
+        }
     }
 
     @ViewBuilder private func largo(_ largo: Painel.Largo) -> some View {
@@ -46,13 +47,13 @@ struct InicioEmGrade: View {
 
     @ViewBuilder private func widget(_ w: Painel.Widget) -> some View {
         switch w {
-        case .tempo: WidgetTempo(tempo: fontes.tempo, estado: estado)
+        case .tempo: WidgetTempo(tempo: fontes.tempo, estado: estado, espaco: espaco) { alternar(.tempo) }
         case .agenda: WidgetAgenda(agenda: fontes.agenda, estado: estado, espaco: espaco) { alternar(.agenda) }
-        case .sessoes: WidgetSessoes(sessoes: fontes.claude, estado: estado)
+        case .sessoes: WidgetSessoes(sessoes: fontes.claude, estado: estado, espaco: espaco) { alternar(.claude) }
         case .musica: WidgetMusica(tocando: fontes.tocando, estado: estado, espaco: espaco) { alternar(.musica) }
         case .timer: WidgetTimer(cronometro: fontes.cronometro, estado: estado)
         case .lembretes: WidgetLembretes(lembretes: fontes.lembretes, estado: estado)
-        case .interesse: WidgetInteresse(interesses: fontes.interesses, estado: estado)
+        case .interesse: WidgetInteresse(interesses: fontes.interesses, estado: estado, espaco: espaco) { alternar(.interesse) }
         case .mac: WidgetMac(mac: fontes.mac, estado: estado)
         }
     }
@@ -96,6 +97,103 @@ struct Quadro<Conteudo: View>: View {
             .realce(id, estado)
             .onTapGesture { acao?() }
             .accessibilityAddTraits(acao == nil ? [] : .isButton)
+    }
+}
+
+/// Um widget que cresceu no lugar (o tempo, o Claude, A seguir): o topo com o símbolo, o título, o que mais couber
+/// e a seta de recolher, e o conteúdo embaixo. O fundo cresce do quadro de mesmo `id`. Clicar no topo recolhe.
+struct Expandido<Fim: View, Conteudo: View>: View {
+    let id: String
+    let titulo: Text
+    let simbolo: String
+    let cor: Color
+    let altura: CGFloat
+    let espaco: Namespace.ID
+    let aoRecolher: () -> Void
+    let fim: Fim
+    let conteudo: Conteudo
+
+    init(id: String, titulo: Text, simbolo: String, cor: Color, altura: CGFloat, espaco: Namespace.ID,
+         aoRecolher: @escaping () -> Void, @ViewBuilder fim: () -> Fim = { EmptyView() }, @ViewBuilder conteudo: () -> Conteudo) {
+        self.id = id
+        self.titulo = titulo
+        self.simbolo = simbolo
+        self.cor = cor
+        self.altura = altura
+        self.espaco = espaco
+        self.aoRecolher = aoRecolher
+        self.fim = fim()
+        self.conteudo = conteudo()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: simbolo).font(.system(size: 13, weight: .semibold)).foregroundStyle(cor)
+                    titulo.font(.callout.weight(.semibold)).lineLimit(1)
+                    Spacer(minLength: 4)
+                }
+                .contentShape(.rect)
+                .onTapGesture(perform: aoRecolher)
+                fim
+                Button("Recolher", systemImage: "chevron.up", action: aoRecolher)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(.rect)
+                    .help(Text("Recolher"))
+            }
+            .frame(height: 24)
+            conteudo
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, Painel.folga)
+        .frame(height: altura, alignment: .top)
+        .cartao(raio: Geometria.raioDoWidget, id: id, em: espaco)
+        .padding(.horizontal, 10)
+    }
+}
+
+/// Uma linha das listas expandidas: o que vem antes (um ponto, um símbolo), o título, o detalhe e o que fica à direita.
+/// Com ação, clareia sob o cursor e recebe o clique.
+struct LinhaExpandida<Lider: View, Fim: View>: View {
+    let id: String
+    let estado: EstadoIlha
+    let titulo: Text
+    let detalhe: Text?
+    let acao: (() -> Void)?
+    let lider: Lider
+    let fim: Fim
+
+    init(id: String, estado: EstadoIlha, titulo: Text, detalhe: Text? = nil, acao: (() -> Void)? = nil,
+         @ViewBuilder lider: () -> Lider, @ViewBuilder fim: () -> Fim) {
+        self.id = id
+        self.estado = estado
+        self.titulo = titulo
+        self.detalhe = detalhe
+        self.acao = acao
+        self.lider = lider()
+        self.fim = fim()
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            lider.frame(width: 16)
+            titulo.font(Tipo.corpo).lineLimit(1)
+            if let detalhe { detalhe.font(Tipo.legenda).foregroundStyle(.secondary).lineLimit(1) }
+            Spacer(minLength: 4)
+            fim.font(Tipo.legenda).monospacedDigit().foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: Geometria.alturaLinha)
+        .cartao(raio: 8, realce: acao != nil && estado.cartaoSobCursor == id)
+        .contentShape(.rect)
+        .realce(id, estado)
+        .onTapGesture { acao?() }
+        .accessibilityAddTraits(acao == nil ? [] : .isButton)
     }
 }
 

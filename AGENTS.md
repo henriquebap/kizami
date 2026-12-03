@@ -30,10 +30,10 @@ make install && /Applications/Kizami.app/Contents/MacOS/Kizami enviar --titulo t
 | File | Responsibility |
 |---|---|
 | `KizamiApp.swift` | Entry point (app or CLI), menu bar item, composition (`Kizami.shared`: one `Janela` per display, rebuilt on screen changes) |
-| `Geometria.swift` | Pure: notch size and the sizes of each state (closed, arrived, open) from `NSScreen` measurements; `Painel`, the Home grid rule (hero card, notices, widget pairs, tray) |
+| `Geometria.swift` | Pure: notch size and the sizes of each state (closed, arrived, open) from `NSScreen` measurements; `Painel`, the Home grid rule (hero card, notices, widget pairs, tray; 2 tracks, or 4 side by side when it would grow past `alturaMaximaEmPe`); the heights of the expanded widgets |
 | `Janela.swift` | One display's `NSPanel`, hover polling, `ignoresMouseEvents` |
 | `IlhaView.swift` | The notch-shaped outline (`FormaIlha`), the states, the wings (with the volume wing), which item is expanded (`expansaoAtual`), the Home grid input (`painelAtual`) and the colour of what's on top (`corDoAssunto`) |
-| `InicioView.swift`, `DiaView.swift` | Home as a grid (`InicioEmGrade`), the widget frame (`Quadro`, `Cabeca`); the calm-day card with the 8 am–8 pm timeline (`CartaoDia`) |
+| `InicioView.swift`, `DiaView.swift` | Home as a grid (`InicioEmGrade`), the widget frame (`Quadro`, `Cabeca`), a widget expanded in place (`Expandido`, `LinhaExpandida`); the calm-day card with the 8 am–8 pm timeline (`CartaoDia`) |
 | `Visual.swift` | The look in one place: the springs (`Movimento`), the type scale (`Tipo`), card fills (`.cartao`) and control glass (`.vidroDeControle`), the press style (`EstiloBotao`), haptics (`Haptico`), the staggered entrance |
 | `TocandoView.swift` | Now playing: the hero card and the widget (tinted with the artwork colour), controls, artwork, the Core Animation equalizer and the expanded player (time, seek bar) |
 | `Bandeja.swift` | The file tray: URLs in memory (max 20), dedupe, prune missing files |
@@ -43,10 +43,10 @@ make install && /Applications/Kizami.app/Contents/MacOS/Kizami enviar --titulo t
 | `Player.swift` | Music and Spotify through `osascript`: media commands (`Controle`), artwork (`Capa`: Music bytes to a temp file, Spotify URL from `*.scdn.co`; its average colour as an accent, `Capa.destaque`), the player position and seeking (`Progresso`), the runner with a timeout (`AppleScript`) |
 | `Volume.swift` | The default output's volume and mute, read only, through Core Audio listeners; `naAsa` (1.5 s after the person changes it, turned off by one scheduled Task) |
 | `Correio.swift` | CLI parsing (`Comando`, including `Kizami claude` for Claude Code hooks) and the distributed notifications (`Correio`) |
-| `Claude.swift`, `ClaudeView.swift` | Claude Code sessions: hook events → session states, expiry, the "needs you" alert, the open-island section, the click that selects the session's tab in Terminal / iTerm2 (`AbaDoTerminal`) |
+| `Claude.swift`, `ClaudeView.swift` | Claude Code sessions: hook events → session states, expiry, the "needs you" alert, the open-island section, the session list expanded from the widget (`SessoesExpandidas`), the click that selects the session's tab in Terminal / iTerm2 (`AbaDoTerminal`) |
 | `Agenda.swift`, `AgendaView.swift` | Calendar (EventKit): next event, meeting-link allowlist, 15-min / starting reminders, the "Today" chip, the expanded week / month (`Calendario`, `AgendaExpandida`) |
-| `Tempo.swift`, `TempoView.swift` | Weather from Open-Meteo for the city in Settings: fetch + validation, WMO code → symbol, the "Today" chip |
-| `Interesses.swift`, `InteressesView.swift` | Interests: ESPN schedules (teams, F1, IndyCar, NASCAR), F2 / WEC / IMSA from fixed public ICS feeds (`Categoria`) and ICS feeds the person adds, the week / day-before / 1-hour reminders, the open-island row and its Settings section |
+| `Tempo.swift`, `TempoView.swift` | Weather from Open-Meteo for the city in Settings: fetch + validation, WMO code → symbol, the "Today" chip, the next hours expanded from the widget (`TempoExpandido`) |
+| `Interesses.swift`, `InteressesView.swift` | Interests: ESPN schedules (teams, F1, IndyCar, NASCAR), F2 / WEC / IMSA from fixed public ICS feeds (`Categoria`) and ICS feeds the person adds, the week / day-before / 1-hour reminders, the open-island row, the next events of a source expanded from the box (`InteresseExpandido`) and its Settings section |
 | `Placar.swift` | Live scores (up to 2 games) and the F1 top 3: ESPN scoreboard parsing and validation, when to poll, which one the wings show |
 | `Cronometro.swift`, `CronometroView.swift` | Timer / pomodoro: the countdown, the focus → break cycle, Do Not Disturb during focus (opt-in, two shortcuts the person creates, run through `AtalhosApple.executar`), the Timer tab and the countdown in the closed wings |
 | `Personalizacao.swift`, `PersonalizacaoView.swift` | The person's choices: tabs and order, hidden Home sections, the order of the wings (`Aba`, `Asa`); the Settings section |
