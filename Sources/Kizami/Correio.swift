@@ -94,17 +94,19 @@ enum Correio {
 
     /// `acao`: um clique que o próprio Kizami decide dar a uma atividade de fora, olhando só o id e o estado,
     /// nunca o texto (AGENTS, regra 1). Hoje só o "transcrição pronta" do Kanji (`PonteKanji.acao(para:)`).
-    @MainActor static func ouvir(_ mural: Mural, acao: @escaping @MainActor (Atividade) -> (@MainActor () -> Void)? = { _ in nil }) {
+    @MainActor static func ouvir(_ mural: Mural, acao: @escaping @MainActor (Atividade) -> (@MainActor () -> Void)?) {
         let centro = DistributedNotificationCenter.default()
         centro.addObserver(forName: enviar, object: nil, queue: .main) { aviso in
             // 4 KB cabem com folga uma atividade inteira; mais que isso nem é decodificado.
             let dados = (aviso.object as? String).flatMap { $0.utf8.count <= 4096 ? Data($0.utf8) : nil }
             MainActor.assumeIsolated {
-                guard let dados, let atividade = try? JSONDecoder().decode(Atividade.self, from: dados) else {
+                guard let dados, let bruta = try? JSONDecoder().decode(Atividade.self, from: dados) else {
                     registro.notice("mensagem descartada: JSON inválido")
                     return
                 }
-                mural.receber(atividade, aoAbrir: acao(atividade))
+                // O clique se decide sobre o que a ilha vai mostrar: um progresso NaN vira "sem progresso" na validação.
+                guard let atividade = Atividade.validar(bruta) else { return registro.notice("atividade descartada: sem título ou id") }
+                mural.receber(atividade, aoAbrir: acao(atividade), deFora: true)
             }
         }
         centro.addObserver(forName: remover, object: nil, queue: .main) { aviso in

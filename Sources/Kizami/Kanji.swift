@@ -227,7 +227,7 @@ final class PonteKanji {
     /// Relê tudo. Barato (um plist e o cabeçalho de cada SKILL.md): a aba chama ao aparecer.
     // ponytail: sem vigiar a pasta nem os ajustes do Kanji; recarregar ao abrir a aba basta enquanto a lista for curta.
     func recarregar() {
-        rodando = !NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty
+        conferirSeRoda()
         guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.bundleID) else {
             (instalado, recebeLink, acoes, skills) = (false, false, [], [])
             return
@@ -242,6 +242,10 @@ final class PonteKanji {
         acoes = AcaoKanji.lidas(nova: nova) { ajustes?.data(forKey: $0) }
         skills = SkillDoKanji.organizar(Self.lerSkills(), acoes: acoes)
         registro.info("kanji: \(self.acoes.count) ações, \(self.skills.count) skills")
+    }
+
+    private func conferirSeRoda() {
+        rodando = !NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty
     }
 
     private static func lerSkills() -> [SkillDoKanji] {
@@ -281,7 +285,7 @@ final class PonteKanji {
                                     simbolo: "link", cor: "azul", expira: 6))
             return
         }
-        rodando = !NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty
+        conferirSeRoda()
         guard rodando else { return abrirKanji() }
         DistributedNotificationCenter.default().postNotificationName(Self.notificacaoDoLink, object: link.absoluteString,
                                                                      userInfo: nil, deliverImmediately: true)
@@ -292,8 +296,12 @@ final class PonteKanji {
     /// resultado. Durante o trabalho não há clique, porque abrir tira a atividade da ilha e o anel sumiria.
     /// A ação é fixa e não usa nada do que chegou além do id: um processo que imite o id só consegue abrir o Kanji.
     func acao(para atividade: Atividade) -> (@MainActor () -> Void)? {
-        guard atividade.id == Self.idDaTranscricao, atividade.progresso == nil, instalado else { return nil }
+        guard Self.abreTranscricao(atividade), instalado else { return nil }
         return { Self.abrirTranscricao() }
+    }
+
+    static func abreTranscricao(_ atividade: Atividade) -> Bool {
+        atividade.id == idDaTranscricao && atividade.progresso == nil
     }
 
     // ponytail: um Kanji sem o receptor ignora o pedido, e o clique só tira o aviso da ilha.
@@ -305,7 +313,7 @@ final class PonteKanji {
 
     /// Com o Kanji fechado, a tecla não teria quem ouvisse: o clique abre o app e avisa para clicar de novo.
     private func enviar(_ teclas: TeclasDoKanji) {
-        rodando = !NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty
+        conferirSeRoda()
         guard rodando else { return abrirKanji() }
         guard Teclado.enviar(teclas.keyCode, teclas.flags, mural: mural) else { return }
         registro.info("kanji: atalho enviado")

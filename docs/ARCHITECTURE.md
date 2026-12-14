@@ -24,7 +24,7 @@ sources ──► Mural ──► IlhaView (one per display, inside a Janela)
 - **`Mural`** keeps the activities:
   - at most 8, sorted by priority and then arrival (`Mural.antes`);
   - expiry, and the stack of up to 3 notices that drop the island for a few seconds;
-  - the click actions of Kizami's own sources.
+  - the click actions of Kizami's own sources, plus the one fixed click on Kanji's finished transcription (`deFora`: it opens, but never counts as an own source over full screen).
 - **`IlhaView`** draws one island from all of it. **`Janela`** is one display's `NSPanel`: it polls the cursor to open and close the island, lets clicks through while closed, and hides on a full-screen display.
 - **`Kizami`** (in `KizamiApp.swift`) is the composition root: it creates the sources once and one `Janela` per display, rebuilt when displays change.
 
@@ -42,7 +42,14 @@ Distributed notifications, named `io.github.henriquebap.kizami.<action>`, with t
 Any local process can post, so everything that arrives is data:
 - validated by `Atividade.validar`: length caps, no invisible or direction characters, known colors and priorities, existing SF Symbols;
 - shown with `Text(verbatim:)`;
-- never opened or run. Click actions exist only for Kizami's own sources.
+- never opened or run. Click actions exist only for Kizami's own sources, with one exception: Kanji's finished transcription (id `kanji-transcricao`, no `progresso`) gets a fixed click that asks Kanji to open it. It reads nothing from the payload, so an imitation can only open Kanji, and it doesn't show over full screen.
+
+The other way, Kizami posts two notifications to Kanji, `io.github.henriquebap.kanji.<action>`:
+
+| Action | Object |
+|---|---|
+| `transcreverLink` | the copied link (http/https with a host); sent only when Kanji's Info.plist has `KanjiRecebeLink` |
+| `abrirTranscricao` | nothing; open the latest transcription |
 
 ## The island's shapes
 

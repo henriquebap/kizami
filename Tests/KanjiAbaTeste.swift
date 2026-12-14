@@ -94,12 +94,9 @@ import Foundation
     }
 
     // O clique na transcrição do Kanji: só quando ela acabou (sem progresso), só nesse id.
-    let ponte = PonteKanji(mural: Mural())
-    if ponte.instalado {
-        conferir("clique: transcrição pronta abre", ponte.acao(para: Atividade(id: "kanji-transcricao", titulo: "Pronta")) != nil, true)
-        conferir("clique: com progresso não abre", ponte.acao(para: Atividade(id: "kanji-transcricao", titulo: "x", progresso: 0.3)) == nil, true)
-        conferir("clique: outro id não abre", ponte.acao(para: Atividade(id: "outra", titulo: "Pronta")) == nil, true)
-    }
+    conferir("clique: transcrição pronta abre", PonteKanji.abreTranscricao(Atividade(id: "kanji-transcricao", titulo: "Pronta")), true)
+    conferir("clique: com progresso não abre", PonteKanji.abreTranscricao(Atividade(id: "kanji-transcricao", titulo: "x", progresso: 0.3)), false)
+    conferir("clique: outro id não abre", PonteKanji.abreTranscricao(Atividade(id: "outra", titulo: "Pronta")), false)
 
     conferir("aba: altura sem skills", Geometria.alturaKanji(skills: 0), 62)
     conferir("aba: altura com skills", Geometria.alturaKanji(skills: 3), 112)

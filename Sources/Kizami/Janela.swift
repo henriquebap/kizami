@@ -107,11 +107,11 @@ final class Janela {
     /// (`.canJoinAllSpaces` neste nível), então basta não escondê-lo. Só o aviso aparece; o hover segue desligado.
     private func mostrarOuEsconder() {
         let urgente = UserDefaults.standard.bool(forKey: Self.chaveUrgenteEmTelaCheia)
-            // Só as fontes do próprio Kizami (as que têm ação de clique): um "urgente" mandado pelo `Kizami enviar`
-            // não fura a tela cheia.
+            // Só as fontes do próprio Kizami: um "urgente" mandado pelo `Kizami enviar` não fura a tela cheia, nem o
+            // pronto do Kanji, que tem clique mas vem de fora (`Mural.daPropriaFonte`).
             // ponytail: o "Claude precisa de você" vem do hook, que qualquer processo local também pode imitar; o
             // texto é fixo e a pasta é limpa, então o pior é um aviso falso de 3,5 s. Exigir sessão antiga se abusarem.
-            && mural.avisos.contains { $0.prioridade == "urgente" && mural.podeAbrir($0.id) }
+            && mural.avisos.contains { $0.prioridade == "urgente" && mural.daPropriaFonte($0.id) }
         let deveMostrar = !oculta || urgente
         guard deveMostrar != visivel else { return }
         visivel = deveMostrar

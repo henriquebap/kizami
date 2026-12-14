@@ -88,6 +88,9 @@ final class Mural {
     /// O que um clique na atividade abre. Só as fontes do próprio Kizami (Claude, agenda, interesses, Dock) dão uma:
     /// o que chega de fora é dado e nunca abre nada (AGENTS, regra 1).
     @ObservationIgnored private var acoes: [String: @MainActor () -> Void] = [:]
+    /// As que ganharam clique mas vieram de fora (o "transcrição pronta" do Kanji): abrem, mas não são fonte do
+    /// Kizami, então não furam a tela cheia (`daPropriaFonte`). Qualquer processo pode imitar o id delas.
+    @ObservationIgnored private var deFora: Set<String> = []
 
     /// As que acabaram de chegar, até `maximoAvisos`: a ilha desce com uma linha para cada por `tempoDeAviso`
     /// e depois volta a fechar. Chegando outra no meio, ela entra na pilha e o prazo recomeça.
@@ -120,7 +123,7 @@ final class Mural {
         return (a.chegada ?? .distantPast) > (b.chegada ?? .distantPast)
     }
 
-    func receber(_ bruta: Atividade, aoAbrir acao: (@MainActor () -> Void)? = nil) {
+    func receber(_ bruta: Atividade, aoAbrir acao: (@MainActor () -> Void)? = nil, deFora: Bool = false) {
         guard var atividade = Atividade.validar(bruta) else {
             registro.notice("atividade descartada: sem título ou id")
             return
@@ -130,12 +133,20 @@ final class Mural {
         let anterior = atividades.first { $0.id == atividade.id }
         let soProgresso = atividade.progresso != nil && anterior?.titulo == atividade.titulo
         atividade.chegada = soProgresso ? anterior?.chegada : .now
+        // O mesmo progresso de novo: nada visível muda, então nada se escreve (ARCHITECTURE, energia).
+        if soProgresso, atividade == anterior { return }
         prazos.removeValue(forKey: atividade.id)?.cancel()
         // Ordenar antes de cortar: com a ilha cheia, sai a menos importante, nunca um "precisa de você".
         trocar(por: Array(([atividade] + atividades.filter { $0.id != atividade.id }).sorted(by: Self.antes).prefix(Self.maximo)))
         if !soProgresso { registro.info("atividade recebida (\(self.atividades.count) na ilha)") }
         acoes[atividade.id] = atividades.contains(where: { $0.id == atividade.id }) ? acao : nil
-        if !soProgresso { avisar(atividade) }
+        if deFora { self.deFora.insert(atividade.id) } else { self.deFora.remove(atividade.id) }
+        if soProgresso {
+            // A linha do aviso desenha a cópia dela: sem isto, o anel ficaria parado enquanto a ilha está descida.
+            avisos = avisos.map { $0.id == atividade.id ? atividade : $0 }
+        } else {
+            avisar(atividade)
+        }
         // Cortada pela ilha cheia, não ganha prazo: ninguém cancelaria a tarefa dormindo.
         if let segundos = atividade.expira, segundos > 0, atividades.contains(where: { $0.id == atividade.id }) {
             prazos[atividade.id] = Task { [weak self] in
@@ -147,6 +158,9 @@ final class Mural {
     }
 
     func podeAbrir(_ id: String) -> Bool { acoes[id] != nil }
+
+    /// Uma fonte do próprio Kizami (tem clique e não veio de fora): só elas aparecem sobre a tela cheia.
+    func daPropriaFonte(_ id: String) -> Bool { podeAbrir(id) && !deFora.contains(id) }
 
     /// Clicou: abre a origem (a sessão do Claude, o jogo, a reunião, o app) e tira a atividade, como uma notificação.
     func abrir(_ id: String) {
@@ -170,6 +184,7 @@ final class Mural {
         for (id, prazo) in prazos where !ficam.contains(id) { prazo.cancel() }
         prazos = prazos.filter { ficam.contains($0.key) }
         acoes = acoes.filter { ficam.contains($0.key) }
+        deFora = deFora.filter { ficam.contains($0) }
         avisos = avisos.filter { ficam.contains($0.id) }
         if avisos.isEmpty { fimDoAviso?.cancel() }
         reavaliarImportante()

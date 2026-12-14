@@ -24,7 +24,7 @@ fontes ──► Mural ──► IlhaView (uma por monitor, dentro de uma Janela
 - **`Mural`** guarda as atividades:
   - no máximo 8, ordenadas pela prioridade e depois pela chegada (`Mural.antes`);
   - o prazo de cada uma, e a pilha de até 3 avisos que fazem a ilha descer por alguns segundos;
-  - as ações de clique das fontes do próprio Kizami.
+  - as ações de clique das fontes do próprio Kizami, mais o clique fixo na transcrição pronta do Kanji (`deFora`: abre, mas nunca conta como fonte própria sobre a tela cheia).
 - **`IlhaView`** desenha uma ilha com tudo isso. A **`Janela`** é o `NSPanel` de um monitor: consulta o cursor para abrir e fechar a ilha, deixa os cliques passarem enquanto ela está fechada e a esconde no monitor em tela cheia.
 - **`Kizami`** (em `KizamiApp.swift`) é a raiz de composição: cria as fontes uma vez e uma `Janela` por monitor, recriadas quando os monitores mudam.
 
@@ -42,7 +42,14 @@ Notificações distribuídas com o nome `io.github.henriquebap.kizami.<ação>`,
 Qualquer processo do Mac pode postar, então tudo o que chega é dado:
 - validado por `Atividade.validar`: tamanho limitado, sem caracteres invisíveis nem de direção, só cores e prioridades conhecidas, só SF Symbols que existem;
 - mostrado com `Text(verbatim:)`;
-- nunca aberto nem executado. Ação de clique só existe para as fontes do próprio Kizami.
+- nunca aberto nem executado. Ação de clique só existe para as fontes do próprio Kizami, com uma exceção: a transcrição pronta do Kanji (id `kanji-transcricao`, sem `progresso`) ganha um clique fixo que pede ao Kanji para abri-la. Ele não lê nada do conteúdo, então uma imitação só consegue abrir o Kanji, e não aparece sobre a tela cheia.
+
+No sentido inverso, o Kizami posta duas notificações para o Kanji, `io.github.henriquebap.kanji.<ação>`:
+
+| Ação | Objeto |
+|---|---|
+| `transcreverLink` | o link copiado (http/https com host); só enviado quando o Info.plist do Kanji tem `KanjiRecebeLink` |
+| `abrirTranscricao` | nada; abrir a transcrição mais recente |
 
 ## As formas da ilha
 
