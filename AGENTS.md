@@ -60,14 +60,14 @@ make install && /Applications/Kizami.app/Contents/MacOS/Kizami enviar --titulo t
 | `Espelho.swift`, `EspelhoView.swift` | Camera mirror (video only), opened from the Shortcuts tab, off when the island closes |
 | `Mac.swift`, `MacView.swift` | Mic and camera in use, battery, Dock badges (opt-in, Accessibility): the privacy dots, the open-island row, its Settings section |
 | `Atalhos.swift` | The Shortcuts tab: system shortcuts sent as key events (screenshots, emoji, lock) or opened as apps (Mission Control); the media play/pause key for browsers (`TeclaDeMidia`) |
-| `Kanji.swift`, `KanjiAba.swift` | The Kanji tab: Kanji's global shortcuts read from its defaults, skill headers from `~/Library/Application Support/Kanji/Skills`, sent as key events |
+| `Kanji.swift`, `KanjiAba.swift` | The Kanji tab: Kanji's global shortcuts read from its defaults, skill headers from `~/Library/Application Support/Kanji/Skills`, sent as key events; the copied link sent to Kanji as a distributed notification (`PonteKanji.transcrever(copiado:)`) |
 | `AjustesView.swift` | The Settings window (city, calendar access, interests, apps and Mac, Claude hooks pointer) |
 
 What's next and what macOS allows: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Rules that must not break
 
-1. **Incoming text is data.** Any local process can post. Show it with `Text(verbatim:)`, keep `Atividade.validar` as the only way in, never open URLs or run anything from it. Click actions (`Mural.receber(_:aoAbrir:)`) exist only for Kizami's own sources. Links opened: a meeting link from the user's own calendar (only if `EventoAgenda.aceito` passes: https + allowlisted host) an ESPN game page (https on `www.espn.com`) and a GitHub PR page (`GitHub.link`: https, host exactly `github.com`, no user or port), all only on the user's click.
+1. **Incoming text is data.** Any local process can post. Show it with `Text(verbatim:)`, keep `Atividade.validar` as the only way in, never open URLs or run anything from it. Click actions (`Mural.receber(_:aoAbrir:)`) exist only for Kizami's own sources. Links opened: a meeting link from the user's own calendar (only if `EventoAgenda.aceito` passes: https + allowlisted host) an ESPN game page (https on `www.espn.com`) and a GitHub PR page (`GitHub.link`: https, host exactly `github.com`, no user or port), all only on the user's click. One click on an outside activity: Kanji's finished transcription (id `kanji-transcricao`, no `progresso`) asks Kanji to open it (`PonteKanji.acao(para:)`), a fixed action that reads nothing from the payload.
 2. **Logs never include activity content.** Log counts only. No `print()` in the app (the CLI writes usage to stderr).
 3. **Never take focus.** Use `.nonactivatingPanel` and `orderFrontRegardless()`. Never `makeKey`, never `NSApp.activate`. The one exception is the Settings window the person asked for (`Kizami.abrirAjustes`).
 4. **Never block the menu bar.** While closed, `ignoresMouseEvents = true`. The one exception: with the music paused in the wing, the cursor over its play glyph (`Geometria.botaoDaAsa`, 28 pt, outside the notch) lets that click through to the island.
@@ -75,7 +75,7 @@ What's next and what macOS allows: [docs/ROADMAP.md](docs/ROADMAP.md).
 6. **Permissions stay optional.** Automation (artwork, media buttons, the Claude session's tab in Terminal / iTerm2), Calendars (next event) and Accessibility (Dock badges, off by default; the Shortcuts and Kanji tabs, browser play/pause and pasting from Copied, asked on first use), Camera (the mirror, asked when opened), Files and Folders (Downloads, opt-in), Reminders (opt-in) and Bluetooth (headphones connected, opt-in). Denied, everything else keeps working. Track titles, event titles, reminder titles, session folders, the city, followed teams, app names, badge counts and device names are content: never in logs.
 7. **No third-party dependencies.**
 8. **Network only to named services that need no key**, over HTTPS with a timeout, a size cap and the redirect target checked: today Open-Meteo and ESPN's public JSON (`site.api.espn.com`), plus ICS feeds whose link the person pastes in Settings and the fixed ICS addresses of `Categoria` (F2, WEC, IMSA). A new service is a decision written in the ROADMAP. GitHub goes through the person's own `gh` CLI (fixed arguments, timeout, output cap), never a token in Kizami.
-9. **Opt-in for what reads more of the Mac:** Copied (clipboard, memory only), Downloads, GitHub, Reminders, Headphones and urgent-over-full-screen start off. Only Kizami's own sources (the ones with a click action) may show over full screen.
+9. **Opt-in for what reads more of the Mac:** Copied (clipboard, memory only), Downloads, GitHub, Reminders, Headphones and urgent-over-full-screen start off. Only Kizami's own sources (the ones with a click action, minus Kanji's outside one: `Mural.daPropriaFonte`) may show over full screen. A single clipboard read on the person's click (the Kanji tab's "Transcribe link") is not watching the clipboard and needs no opt-in.
 
 ## Conventions
 

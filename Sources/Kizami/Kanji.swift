@@ -202,9 +202,19 @@ struct SkillDoKanji: Equatable, Identifiable {
 @MainActor @Observable
 final class PonteKanji {
     static let bundleID = "io.github.henriquebap.kanji"
+    /// O sentido inverso da ilha: o Kizami pede, o Kanji transcreve. `object` = o link; o Kanji valida de novo.
+    static let notificacaoDoLink = Notification.Name("io.github.henriquebap.kanji.transcreverLink")
+    /// A chave do Info.plist com que o Kanji diz que ouve `notificacaoDoLink`. Sem ela, ninguém receberia o pedido.
+    static let chaveDoReceptor = "KanjiRecebeLink"
+    static let limiteDoLink = 2048
+    /// O id com que o Kanji mostra a transcrição na ilha (`Ilha.swift` lá).
+    static let idDaTranscricao = "kanji-transcricao"
+    /// Pede ao Kanji que abra a transcrição mais recente na janela dele. Sem `object`: não leva dado nenhum.
+    static let notificacaoDeAbrir = Notification.Name("io.github.henriquebap.kanji.abrirTranscricao")
 
     private(set) var instalado = false
     private(set) var rodando = false
+    private(set) var recebeLink = false
     private(set) var acoes: [AcaoKanji] = []
     private(set) var skills: [SkillDoKanji] = []
     @ObservationIgnored private let mural: Mural
@@ -217,19 +227,25 @@ final class PonteKanji {
     /// Relê tudo. Barato (um plist e o cabeçalho de cada SKILL.md): a aba chama ao aparecer.
     // ponytail: sem vigiar a pasta nem os ajustes do Kanji; recarregar ao abrir a aba basta enquanto a lista for curta.
     func recarregar() {
-        rodando = !NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty
+        conferirSeRoda()
         guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.bundleID) else {
-            (instalado, acoes, skills) = (false, [], [])
+            (instalado, recebeLink, acoes, skills) = (false, false, [], [])
             return
         }
         instalado = true
+        let info = Bundle(url: app)
+        recebeLink = info?.object(forInfoDictionaryKey: Self.chaveDoReceptor) as? Bool == true
         let ajustes = UserDefaults(suiteName: Self.bundleID)
         // A transcrição do Mac trouxe a permissão de ouvir o áudio do sistema: é o sinal de que a versão instalada a tem.
-        let nova = Bundle(url: app)?.object(forInfoDictionaryKey: "NSAudioCaptureUsageDescription") != nil
+        let nova = info?.object(forInfoDictionaryKey: "NSAudioCaptureUsageDescription") != nil
             || ajustes?.data(forKey: "atalho.4") != nil
         acoes = AcaoKanji.lidas(nova: nova) { ajustes?.data(forKey: $0) }
         skills = SkillDoKanji.organizar(Self.lerSkills(), acoes: acoes)
         registro.info("kanji: \(self.acoes.count) ações, \(self.skills.count) skills")
+    }
+
+    private func conferirSeRoda() {
+        rodando = !NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty
     }
 
     private static func lerSkills() -> [SkillDoKanji] {
@@ -250,9 +266,54 @@ final class PonteKanji {
         enviar(teclas)
     }
 
+    /// A mesma regra do `Link.validar` do Kanji (http ou https com host), mais o que o clipboard pode trazer de lixo:
+    /// texto longo ou com espaço no meio (um parágrafo que cita um link) não é um link.
+    static func link(_ texto: String?) -> URL? {
+        guard let texto = texto?.trimmingCharacters(in: .whitespacesAndNewlines), (1...limiteDoLink).contains(texto.count),
+              !texto.contains(where: \.isWhitespace), let url = URL(string: texto),
+              let esquema = url.scheme?.lowercased(), ["http", "https"].contains(esquema),
+              let host = url.host(), !host.isEmpty else { return nil }
+        return url
+    }
+
+    /// Manda o link copiado para o Kanji transcrever. O link é conteúdo: nunca no log.
+    // ponytail: sem resposta do Kanji; ocupado, ele ignora, e a ilha já mostra o que ele está fazendo (`kanji-transcricao`).
+    func transcrever(copiado: String?) {
+        guard let link = Self.link(copiado) else {
+            mural.receber(Atividade(id: "kizami-kanji", titulo: String(localized: "Copie um link primeiro"),
+                                    detalhe: String(localized: "O link de um vídeo, começando com https://"),
+                                    simbolo: "link", cor: "azul", expira: 6))
+            return
+        }
+        conferirSeRoda()
+        guard rodando else { return abrirKanji() }
+        DistributedNotificationCenter.default().postNotificationName(Self.notificacaoDoLink, object: link.absoluteString,
+                                                                     userInfo: nil, deliverImmediately: true)
+        registro.info("kanji: link enviado")
+    }
+
+    /// O clique na atividade da transcrição do Kanji quando ela acabou (sem progresso: pronta ou parada): abre o
+    /// resultado. Durante o trabalho não há clique, porque abrir tira a atividade da ilha e o anel sumiria.
+    /// A ação é fixa e não usa nada do que chegou além do id: um processo que imite o id só consegue abrir o Kanji.
+    func acao(para atividade: Atividade) -> (@MainActor () -> Void)? {
+        guard Self.abreTranscricao(atividade), instalado else { return nil }
+        return { Self.abrirTranscricao() }
+    }
+
+    static func abreTranscricao(_ atividade: Atividade) -> Bool {
+        atividade.id == idDaTranscricao && atividade.progresso == nil
+    }
+
+    // ponytail: um Kanji sem o receptor ignora o pedido, e o clique só tira o aviso da ilha.
+    private static func abrirTranscricao() {
+        DistributedNotificationCenter.default().postNotificationName(notificacaoDeAbrir, object: nil, userInfo: nil,
+                                                                     deliverImmediately: true)
+        registro.info("kanji: pedido para abrir a transcrição")
+    }
+
     /// Com o Kanji fechado, a tecla não teria quem ouvisse: o clique abre o app e avisa para clicar de novo.
     private func enviar(_ teclas: TeclasDoKanji) {
-        rodando = !NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty
+        conferirSeRoda()
         guard rodando else { return abrirKanji() }
         guard Teclado.enviar(teclas.keyCode, teclas.flags, mural: mural) else { return }
         registro.info("kanji: atalho enviado")

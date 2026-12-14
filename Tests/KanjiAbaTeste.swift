@@ -82,6 +82,22 @@ import Foundation
     conferir("skills: ordem do Kanji", skills.map(\.nome), ["Um", "Alfa", "Zeta", "Dita", "Beta"])
     conferir("skills: repetida e igual à ação ficam sem atalho", skills.map(\.tecla), ["1", "2", nil, nil, nil])
 
+    // O link copiado: só http(s) com host, sem lixo do clipboard.
+    conferir("link: https", PonteKanji.link("  https://www.youtube.com/watch?v=abc\n")?.absoluteString, "https://www.youtube.com/watch?v=abc")
+    conferir("link: http maiúsculo", PonteKanji.link("HTTP://exemplo.com/v")?.host(), "exemplo.com")
+    for (nome, texto) in [
+        ("nada copiado", nil), ("vazio", "  "), ("sem esquema", "youtube.com/watch?v=abc"), ("file", "file:///etc/hosts"),
+        ("javascript", "javascript:alert(1)"), ("sem host", "https://"), ("parágrafo", "veja https://youtube.com/x aqui"),
+        ("longo demais", "https://a.com/" + String(repeating: "a", count: 2048)),
+    ] as [(String, String?)] {
+        conferir("link: \(nome) → nil", PonteKanji.link(texto), nil)
+    }
+
+    // O clique na transcrição do Kanji: só quando ela acabou (sem progresso), só nesse id.
+    conferir("clique: transcrição pronta abre", PonteKanji.abreTranscricao(Atividade(id: "kanji-transcricao", titulo: "Pronta")), true)
+    conferir("clique: com progresso não abre", PonteKanji.abreTranscricao(Atividade(id: "kanji-transcricao", titulo: "x", progresso: 0.3)), false)
+    conferir("clique: outro id não abre", PonteKanji.abreTranscricao(Atividade(id: "outra", titulo: "Pronta")), false)
+
     conferir("aba: altura sem skills", Geometria.alturaKanji(skills: 0), 62)
     conferir("aba: altura com skills", Geometria.alturaKanji(skills: 3), 112)
 }

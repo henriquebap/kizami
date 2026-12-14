@@ -77,6 +77,8 @@ Events the person follows but doesn't keep in their calendar (Buffalo Bills, F1,
 | Camera in use | CoreMediaIO `kCMIODevicePropertyDeviceIsRunningSomewhere` (that it is, not which app) | none |
 | Battery low / charging | IOKit `IOPSNotificationCreateRunLoopSource` | none |
 | Kanji is transcribing (done on Kanji's side: id `kanji-transcricao`) | Kanji posts `io.github.henriquebap.kizami.enviar` | none |
+| Kanji's transcription progress and "ready" (ring from `progresso`; a click on the finished one posts `io.github.henriquebap.kanji.abrirTranscricao`) | Kanji posts `progresso` on `io.github.henriquebap.kizami.enviar` | none |
+| Transcribe the copied link (Kanji tab) | Kizami posts `io.github.henriquebap.kanji.transcreverLink`, `object` = the link; shown only when Kanji's Info.plist has `KanjiRecebeLink` = true | none |
 | Timer | Kizami's own state, set from the open island | none |
 | Media keys for browsers (YouTube) | Post the system media-key events | Accessibility |
 
@@ -173,6 +175,12 @@ Events the person follows but doesn't keep in their calendar (Buffalo Bills, F1,
 
 - **Home grows sideways:** past 280 pt of grid the open island goes from 2 tracks (380 pt) to 4 (730 pt) instead of running down the screen. Each wide card (music, notices, the day) sits beside a widget pair, the rest go in pairs, and both halves of a line share the taller one's height, so the corners line up. With little on it, the island is as before.
 - **Every widget answers a click:** weather expands into the next 6 hours (symbol, temperature, chance of rain; the forecast now asks Open-Meteo for two days and the hourly weather code, so the night still has hours ahead); Claude expands into the session list, each row bringing its session forward; the sports box expands into the next 5 events of the source on screen, the ones with an ESPN page opening it; Reminders opens the Reminders app; Mac opens System Settings › Battery. Every clickable card lights up under the cursor.
+
+### v0.20
+
+- **Transcribe a link from the island:** the Kanji tab has a "Transcribe link" button next to "Transcribe the Mac". It sends the link you copied to Kanji (`io.github.henriquebap.kanji.transcreverLink`), which downloads only the audio and transcribes it on the Mac. The island takes no keyboard (rule 3), so there is no field: the link is what's on the clipboard, validated like Kanji's own `Link.validar`. The button shows only when Kanji's Info.plist has `KanjiRecebeLink`.
+- **Progress you can see:** an activity can carry `progresso` (0 to 1): a ring around its icon in the wings and the list, and the percentage with rolling digits. Sending again with the same id and title only moves the ring, without dropping the island down again.
+- **Ready, and where:** Kanji's finished transcription drops down as "Transcript ready", and a click asks Kanji to open it (`io.github.henriquebap.kanji.abrirTranscricao`), a fixed action that reads nothing from the payload.
 
 ### Next
 

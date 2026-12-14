@@ -257,7 +257,8 @@ struct IlhaView: View {
                         Asas(altura: g.notch.height) {
                             HStack(spacing: Geometria.iconeExtra - lado) {
                                 ForEach(mural.destaques) { atividade in
-                                    Simbolo(nome: atividade.simbolo ?? "bell.fill", cor: cor(atividade), chegada: atividade.chegada)
+                                    Simbolo(nome: atividade.simbolo ?? "bell.fill", cor: cor(atividade), chegada: atividade.chegada,
+                                            progresso: atividade.progresso)
                                         .frame(width: lado, height: lado)
                                         .transition(.scale.combined(with: .opacity))
                                 }
@@ -265,7 +266,12 @@ struct IlhaView: View {
                         } direita: {
                             HStack(spacing: 4) {
                                 IndicadorPrivacidade(mac: fontes.mac)
-                                Contador(total: mural.atividades.count, cor: cor(primeira))
+                                // Uma só, com progresso: o número diz quanto falta, no lugar do ponto.
+                                if let progresso = primeira.progresso, mural.atividades.count == 1 {
+                                    Porcento(valor: progresso).font(.caption.weight(.bold))
+                                } else {
+                                    Contador(total: mural.atividades.count, cor: cor(primeira))
+                                }
                             }
                         }
                     } else if asa == .tocando {
@@ -544,12 +550,54 @@ private struct Simbolo: View {
     let nome: String
     let cor: Color
     let chegada: Date?
+    var progresso: Double?
 
     var body: some View {
         Image(systemName: nome)
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: progresso == nil ? 13 : 9, weight: .semibold))  // dentro do anel, menor
             .foregroundStyle(cor)
             .symbolEffect(.bounce, value: chegada)
+            .anel(progresso, cor: cor)
+    }
+}
+
+/// Um anel em volta do ícone que enche com o progresso. Só se move quando o valor muda (uma mola curta):
+/// nada anima parado na ilha fechada.
+private struct Anel: ViewModifier {
+    let progresso: Double?
+    let cor: Color
+
+    func body(content: Content) -> some View {
+        if let progresso {
+            content
+                .frame(width: 20, height: 20)
+                .overlay {
+                    Circle().stroke(cor.opacity(0.22), lineWidth: 2)
+                    Circle().trim(from: 0, to: progresso)
+                        .stroke(cor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .rotationEffect(.degrees(-90))  // começa no topo, como um relógio
+                        .animation(Movimento.conteudo, value: progresso)
+                }
+                .accessibilityValue(Text(progresso, format: .percent.precision(.fractionLength(0))))
+        } else {
+            content
+        }
+    }
+}
+
+private extension View {
+    func anel(_ progresso: Double?, cor: Color) -> some View { modifier(Anel(progresso: progresso, cor: cor)) }
+}
+
+/// "42%", com os dígitos rolando quando mudam.
+private struct Porcento: View {
+    let valor: Double
+
+    var body: some View {
+        Text(valor, format: .percent.precision(.fractionLength(0)))
+            .monospacedDigit()
+            .contentTransition(.numericText(value: valor))
+            .animation(Movimento.conteudo, value: valor)
     }
 }
 
@@ -698,6 +746,8 @@ struct Lista: View {
                             .font(.system(size: 14))
                             .foregroundStyle(.secondary)
                             .help(Text("Tirar da ilha"))
+                    } else if let progresso = atividade.progresso {
+                        Porcento(valor: progresso).font(Tipo.legenda).foregroundStyle(.secondary)
                     } else if let chegada = atividade.chegada {
                         Text(chegada, style: .relative).font(Tipo.legenda).monospacedDigit().foregroundStyle(.tertiary)
                     }
@@ -730,9 +780,10 @@ private struct Icone: View {
 
     var body: some View {
         Image(systemName: atividade.simbolo ?? "bell.fill")
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: atividade.progresso == nil ? 13 : 9, weight: .semibold))
             .foregroundStyle(cor(atividade))
             .symbolEffect(.bounce, value: atividade.chegada)
+            .anel(atividade.progresso, cor: cor(atividade))
     }
 }
 

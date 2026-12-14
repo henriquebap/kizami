@@ -173,6 +173,38 @@ import Foundation
     fila.receber(Atividade(id: "normal", titulo: "normal", expira: 0))
     conferir("na pilha, a alta vem antes da normal mais nova", fila.avisos.map(\.id), ["alta", "normal"])
 
+    // Progresso: o anel. Reenviar só o progresso não desce de novo nem reinicia a chegada.
+    conferir("progresso acima de 1 vira 1", Atividade.validar(Atividade(id: "a", titulo: "x", progresso: 7))?.progresso, 1)
+    conferir("progresso negativo vira 0", Atividade.validar(Atividade(id: "a", titulo: "x", progresso: -1))?.progresso, 0)
+    conferir("progresso NaN some", Atividade.validar(Atividade(id: "a", titulo: "x", progresso: .nan))?.progresso, nil as Double?)
+    conferir("progresso pela linha de comando",
+             Comando.ler(["enviar", "--titulo", "x", "--id", "a", "--progresso", "0.4"]),
+             .enviar(Atividade(id: "a", titulo: "x", progresso: 0.4)))
+    conferir("progresso que não é número é erro", Comando.ler(["enviar", "--titulo", "x", "--progresso", "metade"]), nil as Pedido?)
+    let anel = Mural()
+    anel.receber(Atividade(id: "k", titulo: "Transcrevendo", expira: 0, progresso: 0.1))
+    let chegada = anel.atividades.first?.chegada
+    anel.encerrarAviso()
+    anel.receber(Atividade(id: "k", titulo: "Transcrevendo", expira: 0, progresso: 0.5))
+    conferir("só o progresso: o anel anda", anel.atividades.first?.progresso, 0.5)
+    conferir("só o progresso: não desce de novo", anel.avisos.isEmpty, true)
+    conferir("só o progresso: a chegada fica (o ícone não pula)", anel.atividades.first?.chegada, chegada)
+    anel.receber(Atividade(id: "k", titulo: "Transcrevendo", expira: 0, progresso: 0.5))
+    conferir("o mesmo progresso de novo não mexe em nada", anel.atividades.first?.chegada, chegada)
+    let descida = Mural()
+    descida.receber(Atividade(id: "d", titulo: "Baixando", expira: 0, progresso: 0.1))
+    descida.receber(Atividade(id: "d", titulo: "Baixando", expira: 0, progresso: 0.7))
+    conferir("com a ilha descida, o anel do aviso também anda", descida.avisos.first?.progresso, 0.7)
+    anel.receber(Atividade(id: "k", titulo: "Pronta", expira: 0))
+    conferir("título novo é estado novo: desce", anel.avisos.map(\.id), ["k"])
+    let cheia = Mural()
+    cheia.receber(Atividade(id: "propria", titulo: "x", expira: 0), aoAbrir: {})
+    cheia.receber(Atividade(id: "kanji-transcricao", titulo: "Pronta", expira: 0), aoAbrir: {}, deFora: true)
+    conferir("fonte própria fura a tela cheia", cheia.daPropriaFonte("propria"), true)
+    conferir("clique de fora não fura a tela cheia", cheia.daPropriaFonte("kanji-transcricao"), false)
+    anel.receber(Atividade(id: "k", titulo: "Pronta", expira: 0))
+    conferir("mesmo título sem progresso ainda avisa, como antes", anel.avisos.map(\.id), ["k"])
+
     // A alta ou urgente manda nas asas só nos primeiros 2 min (v0.15).
     conferir("a alta que acabou de chegar manda nas asas", fila.importante, true)
     fila.remover(id: "alta")

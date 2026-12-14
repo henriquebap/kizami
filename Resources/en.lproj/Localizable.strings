@@ -143,6 +143,11 @@
 "Começa ou para a transcrição do áudio que o Mac está tocando" = "Starts or stops transcribing the audio your Mac is playing";
 "Abre a janela do Kanji" = "Opens the Kanji window";
 "Kanji não está instalado" = "Kanji isn't installed";
+"Transcrever link" = "Transcribe link";
+"o link copiado" = "the copied link";
+"Manda o link copiado para o Kanji transcrever, sem tocar o vídeo" = "Sends the copied link for Kanji to transcribe, without playing the video";
+"Copie um link primeiro" = "Copy a link first";
+"O link de um vídeo, começando com https://" = "A video's link, starting with https://";
 "Abrindo o Kanji…" = "Opening Kanji…";
 "Clique de novo quando ele abrir" = "Click again once it opens";
 "Sem atalho livre: escolha um para esta skill no Kanji" = "No free shortcut: pick one for this skill in Kanji";

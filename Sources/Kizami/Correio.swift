@@ -12,19 +12,20 @@ enum Pedido: Equatable {
 ///     Kizami.app/Contents/MacOS/Kizami enviar --titulo "Build pronto" --simbolo hammer --cor verde
 enum Comando {
     private static let opcoes: [String: Set<String>] = [
-        "enviar": ["titulo", "detalhe", "simbolo", "cor", "id", "expira", "prioridade"],
+        "enviar": ["titulo", "detalhe", "simbolo", "cor", "id", "expira", "prioridade", "progresso"],
         "remover": ["id"],
         "limpar": [],
     ]
 
     static let ajuda = """
         uso: Kizami enviar --titulo TEXTO [--detalhe TEXTO] [--simbolo SF_SYMBOL] [--cor COR] [--id ID] [--expira SEGUNDOS]
-                           [--prioridade baixa|normal|alta|urgente]
+                           [--prioridade baixa|normal|alta|urgente] [--progresso 0-1]
              Kizami remover --id ID
              Kizami limpar
         cores: \(Atividade.cores.sorted().joined(separator: ", "))
         --expira 0 deixa a atividade na ilha até "remover"; sem --expira, some em \(Int(Atividade.expiraPadrao)) s.
         --prioridade ordena a ilha (a mais alta primeiro); baixa entra sem descer como aviso. Sem ela, normal.
+        --progresso desenha um anel em volta do ícone; reenviar com o mesmo --id e --titulo só move o anel.
         """
 
     /// nil quando falta algo ou sobra uma opção desconhecida: um erro de digitação não pode passar calado.
@@ -40,14 +41,15 @@ enum Comando {
         switch acao {
         case "enviar":
             guard let titulo = valores["titulo"] else { return nil }
-            var expira: Double?
-            if let texto = valores["expira"] {
+            var numeros: [String: Double] = [:]
+            for chave in ["expira", "progresso"] {
+                guard let texto = valores[chave] else { continue }
                 guard let numero = Double(texto), numero.isFinite else { return nil }
-                expira = numero
+                numeros[chave] = numero
             }
             return .enviar(Atividade(id: valores["id"] ?? UUID().uuidString, titulo: titulo, detalhe: valores["detalhe"],
-                                     simbolo: valores["simbolo"], cor: valores["cor"], expira: expira,
-                                     prioridade: valores["prioridade"]))
+                                     simbolo: valores["simbolo"], cor: valores["cor"], expira: numeros["expira"],
+                                     prioridade: valores["prioridade"], progresso: numeros["progresso"]))
         case "remover":
             return valores["id"].map(Pedido.remover)
         default:
@@ -90,17 +92,21 @@ enum Correio {
         DistributedNotificationCenter.default().postNotificationName(nome, object: objeto, userInfo: nil, deliverImmediately: true)
     }
 
-    @MainActor static func ouvir(_ mural: Mural) {
+    /// `acao`: um clique que o próprio Kizami decide dar a uma atividade de fora, olhando só o id e o estado,
+    /// nunca o texto (AGENTS, regra 1). Hoje só o "transcrição pronta" do Kanji (`PonteKanji.acao(para:)`).
+    @MainActor static func ouvir(_ mural: Mural, acao: @escaping @MainActor (Atividade) -> (@MainActor () -> Void)?) {
         let centro = DistributedNotificationCenter.default()
         centro.addObserver(forName: enviar, object: nil, queue: .main) { aviso in
             // 4 KB cabem com folga uma atividade inteira; mais que isso nem é decodificado.
             let dados = (aviso.object as? String).flatMap { $0.utf8.count <= 4096 ? Data($0.utf8) : nil }
             MainActor.assumeIsolated {
-                guard let dados, let atividade = try? JSONDecoder().decode(Atividade.self, from: dados) else {
+                guard let dados, let bruta = try? JSONDecoder().decode(Atividade.self, from: dados) else {
                     registro.notice("mensagem descartada: JSON inválido")
                     return
                 }
-                mural.receber(atividade)
+                // O clique se decide sobre o que a ilha vai mostrar: um progresso NaN vira "sem progresso" na validação.
+                guard let atividade = Atividade.validar(bruta) else { return registro.notice("atividade descartada: sem título ou id") }
+                mural.receber(atividade, aoAbrir: acao(atividade), deFora: true)
             }
         }
         centro.addObserver(forName: remover, object: nil, queue: .main) { aviso in
