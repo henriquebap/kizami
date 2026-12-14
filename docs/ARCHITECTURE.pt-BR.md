@@ -34,7 +34,7 @@ Notificações distribuídas com o nome `io.github.henriquebap.kizami.<ação>`,
 
 | Ação | Objeto |
 |---|---|
-| `enviar` | JSON da atividade: `id`, `titulo`, `detalhe?`, `simbolo?`, `cor?`, `expira?`, `prioridade?` |
+| `enviar` | JSON da atividade: `id`, `titulo`, `detalhe?`, `simbolo?`, `cor?`, `expira?`, `prioridade?`, `progresso?` |
 | `remover` | o id |
 | `limpar` | nada |
 | `claude` | `{id, pasta, evento, app}`, vindo do `Kizami claude` (hooks do Claude Code, [CLAUDE-HOOKS.md](CLAUDE-HOOKS.md)) |

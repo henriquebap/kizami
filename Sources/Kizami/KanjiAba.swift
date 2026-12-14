@@ -42,23 +42,37 @@ struct AbaKanji: View {
     private var acoes: some View {
         HStack(spacing: 4) {
             ForEach(kanji.acoes) { acao in
-                Button {
+                botao(acao.simbolo, acao.nome, legenda: Text(verbatim: acao.teclas.legenda), ajuda: acao.ajuda) {
                     recolherEntao { kanji.executar(acao) }
-                } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: acao.simbolo).font(.system(size: 17, weight: .medium)).frame(height: 22)
-                        Text(acao.nome).font(.caption2.weight(.semibold))
-                        Text(verbatim: acao.teclas.legenda).font(.system(size: 9)).foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .vidroDeControle(raio: 12)
-                    .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
-                .help(Text(acao.ajuda))
+                // Ao lado de transcrever o Mac. Sem atalho no Kanji: a legenda diz de onde o link vem.
+                if acao.tipo == .transcrever, kanji.recebeLink {
+                    botao("link", "Transcrever link", legenda: Text("o link copiado"),
+                          ajuda: "Manda o link copiado para o Kanji transcrever, sem tocar o vídeo") {
+                        // A ilha nunca recebe teclado (regra 3): sem campo para colar, o link é o que está copiado.
+                        let copiado = NSPasteboard.general.string(forType: .string)
+                        recolherEntao { kanji.transcrever(copiado: copiado) }
+                    }
+                }
             }
         }
         .frame(height: Geometria.alturaAtalhos)
+    }
+
+    private func botao(_ simbolo: String, _ nome: LocalizedStringKey, legenda: Text, ajuda: LocalizedStringKey,
+                       acao: @escaping @MainActor () -> Void) -> some View {
+        Button(action: acao) {
+            VStack(spacing: 3) {
+                Image(systemName: simbolo).font(.system(size: 17, weight: .medium)).frame(height: 22)
+                Text(nome).font(.caption2.weight(.semibold))
+                legenda.font(.system(size: 9)).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .vidroDeControle(raio: 12)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help(Text(ajuda))
     }
 
     private var skills: some View {

@@ -23,13 +23,16 @@ struct Atividade: Codable, Equatable, Identifiable, Sendable {
     var expira: Double?
     /// Uma das `prioridades`; fora delas, "normal". Ordena a ilha e decide quem desce como aviso.
     var prioridade: String?
+    /// Quanto do trabalho já foi feito, de 0 a 1: um anel em volta do ícone. Sem valor, sem anel.
+    /// Reenviar com o mesmo id e título só move o anel, sem a ilha descer de novo (`Mural.receber`).
+    var progresso: Double?
     /// Preenchida pelo `Mural` ao receber; não viaja na mensagem.
     var chegada: Date?
 
-    private enum CodingKeys: String, CodingKey { case id, titulo, detalhe, simbolo, cor, expira, prioridade }
+    private enum CodingKeys: String, CodingKey { case id, titulo, detalhe, simbolo, cor, expira, prioridade, progresso }
 
     init(id: String, titulo: String, detalhe: String? = nil, simbolo: String? = nil, cor: String? = nil, expira: Double? = nil,
-         prioridade: String? = nil) {
+         prioridade: String? = nil, progresso: Double? = nil) {
         self.id = id
         self.titulo = titulo
         self.detalhe = detalhe
@@ -37,6 +40,7 @@ struct Atividade: Codable, Equatable, Identifiable, Sendable {
         self.cor = cor
         self.expira = expira
         self.prioridade = prioridade
+        self.progresso = progresso
     }
 
     /// 0 (baixa) a 3 (urgente).
@@ -55,7 +59,8 @@ struct Atividade: Codable, Equatable, Identifiable, Sendable {
                          simbolo: simbolo ?? "bell.fill",
                          cor: bruta.cor.flatMap { cores.contains($0) ? $0 : nil },
                          expira: min(max(expira, 0), 3600),
-                         prioridade: bruta.prioridade.flatMap { prioridades.contains($0) ? $0 : nil })
+                         prioridade: bruta.prioridade.flatMap { prioridades.contains($0) ? $0 : nil },
+                         progresso: bruta.progresso.flatMap { $0.isFinite ? min(max($0, 0), 1) : nil })
     }
 
     /// Texto de fora, pronto para uma linha da ilha:
@@ -120,13 +125,17 @@ final class Mural {
             registro.notice("atividade descartada: sem título ou id")
             return
         }
-        atividade.chegada = .now
+        // Só o progresso andou (mesmo id, mesmo título): o anel se move e a chegada fica, sem descer nem pular de novo.
+        // Uma transcrição manda isso a cada poucos segundos; descer a cada vez seria um alarme sem fim.
+        let anterior = atividades.first { $0.id == atividade.id }
+        let soProgresso = atividade.progresso != nil && anterior?.titulo == atividade.titulo
+        atividade.chegada = soProgresso ? anterior?.chegada : .now
         prazos.removeValue(forKey: atividade.id)?.cancel()
         // Ordenar antes de cortar: com a ilha cheia, sai a menos importante, nunca um "precisa de você".
         trocar(por: Array(([atividade] + atividades.filter { $0.id != atividade.id }).sorted(by: Self.antes).prefix(Self.maximo)))
-        registro.info("atividade recebida (\(self.atividades.count) na ilha)")
+        if !soProgresso { registro.info("atividade recebida (\(self.atividades.count) na ilha)") }
         acoes[atividade.id] = atividades.contains(where: { $0.id == atividade.id }) ? acao : nil
-        avisar(atividade)
+        if !soProgresso { avisar(atividade) }
         // Cortada pela ilha cheia, não ganha prazo: ninguém cancelaria a tarefa dormindo.
         if let segundos = atividade.expira, segundos > 0, atividades.contains(where: { $0.id == atividade.id }) {
             prazos[atividade.id] = Task { [weak self] in

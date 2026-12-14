@@ -146,7 +146,7 @@ final class Kizami {
                 MainActor.assumeIsolated { Kizami.shared.conferirTelaCheia(depois: [0.4, 1.2, 3]) }
             }
         }
-        Correio.ouvir(mural)
+        Correio.ouvir(mural) { [kanji] in kanji.acao(para: $0) }
         tocando.iniciar()
         volume.iniciar()  // só lê o volume da saída padrão
         tempo.iniciar()
