@@ -7,11 +7,15 @@ final class FormularioAjustes {
     var cidade = ""
     var buscando = false
     var naoAchou = false
+    var outraCidade = ""
+    var buscandoOutra = false
+    var naoAchouOutra = false
 }
 
 /// A janela de Ajustes: a cidade do tempo, o acesso à agenda e como ligar as sessões do Claude.
 struct AjustesView: View {
     let tempo: Tempo
+    let cidades: OutrasCidades
     let agenda: Agenda
     let mac: Mac
     let interesses: Interesses
@@ -46,6 +50,7 @@ struct AjustesView: View {
                     Button("Esquecer a cidade") { tempo.esquecerCidade() }
                 }
             }
+            AjustesOutrasCidades(cidades: cidades, formulario: formulario)
             Section("Agenda") {
                 switch agenda.acesso {
                 case .permitido: Text("O próximo evento aparece na ilha, com um aviso 15 minutos antes.")

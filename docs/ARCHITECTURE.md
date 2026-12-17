@@ -37,6 +37,7 @@ Distributed notifications, named `io.github.henriquebap.kizami.<action>`, with t
 | `enviar` | Activity JSON: `id`, `titulo`, `detalhe?`, `simbolo?`, `cor?`, `expira?`, `prioridade?`, `progresso?` |
 | `remover` | the id |
 | `limpar` | nothing |
+| `entrega` | `{app, texto, minutos?}` from `Kizami entrega`; `Entregas` keeps the order and moves its ring towards the expected time, once a minute and only while there is one |
 | `claude` | `{id, pasta, evento, app}` from `Kizami claude` (Claude Code hooks, [CLAUDE-HOOKS.md](CLAUDE-HOOKS.md)) |
 
 Any local process can post, so everything that arrives is data:

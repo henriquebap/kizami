@@ -37,6 +37,7 @@ Notificações distribuídas com o nome `io.github.henriquebap.kizami.<ação>`,
 | `enviar` | JSON da atividade: `id`, `titulo`, `detalhe?`, `simbolo?`, `cor?`, `expira?`, `prioridade?`, `progresso?` |
 | `remover` | o id |
 | `limpar` | nada |
+| `entrega` | `{app, texto, minutos?}`, vindo do `Kizami entrega`; o `Entregas` guarda o pedido e anda o anel até a previsão, uma vez por minuto e só enquanto há uma |
 | `claude` | `{id, pasta, evento, app}`, vindo do `Kizami claude` (hooks do Claude Code, [CLAUDE-HOOKS.md](CLAUDE-HOOKS.md)) |
 
 Qualquer processo do Mac pode postar, então tudo o que chega é dado:

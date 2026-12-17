@@ -182,6 +182,13 @@ Events the person follows but doesn't keep in their calendar (Buffalo Bills, F1,
 - **Progress you can see:** an activity can carry `progresso` (0 to 1): a ring around its icon in the wings and the list, and the percentage with rolling digits. Sending again with the same id and title only moves the ring, without dropping the island down again.
 - **Ready, and where:** Kanji's finished transcription drops down as "Transcript ready", and a click asks Kanji to open it (`io.github.henriquebap.kanji.abrirTranscricao`), a fixed action that reads nothing from the payload.
 
+### v0.21
+
+- **Other cities** (up to two, Settings › Other cities): a Home widget each with the local time, the temperature and the difference from your time zone. Built on v0.18 and left uncommitted, so v0.19 and v0.20 shipped without it.
+- **Orders (iFood and others):** `Kizami entrega --app iFood --texto …` reads the order's stage and expected time from a notification's text. The app keeps the order: the ring moves every minute towards the expected time and never goes back at a new stage, and a notice says when the time has passed. `--minutos` gives an estimate when the text has no time. The text comes from a Shortcuts automation the person creates (macOS 27's notification trigger), so Kizami reads no notifications and calls no new service.
+- **Courier position: no.** iFood has no public API for customers; the unofficial way uses the account's session tokens on undocumented endpoints (rule 8).
+- *To validate* with a real order: that the trigger fires on the Mac for the iPhone's notifications, the exact phrases (`Entrega.frases` holds likely ones) and whether the text carries the time. If it doesn't, check whether the iPhone's Live Activity in the Mac's menu bar exposes it through Accessibility.
+
 ### Next
 
 Later: Kanji's live mic level (it needs Kanji, which would post a level, never text, on the existing protocol), new screenshots in `docs/`, and focusing a session in VS Code or the Claude app if a link that picks the right window gets documented.
@@ -196,6 +203,6 @@ Ranked by value for daily use against the work it takes.
 
 ## Not possible with public APIs
 
-- **Other apps' notification text** (WhatsApp, Slack, Messages). macOS has no API to read another app's notifications, and macOS 26.3 moved the Notification Center data to a protected location (CVE-2026-20648). Reading the banners through Accessibility is fragile. What is possible: the unread *count* from the Dock badge (v0.8), and any app or script that wants to show up can send an activity to Kizami.
+- **Other apps' notification text** (WhatsApp, Slack, Messages). macOS has no API to read another app's notifications, and macOS 26.3 moved the Notification Center data to a protected location (CVE-2026-20648). Reading the banners through Accessibility is fragile. What is possible: the unread *count* from the Dock badge (v0.8), any app or script that wants to show up can send an activity to Kizami, and, since macOS 27, a Shortcuts automation the person creates can pass a notification's text along (v0.21).
 - **Lock screen island.** Needs the private SkyLight framework.
 - **Replacing the volume / brightness HUD.** Hiding the system indicator needs to intercept media keys (Accessibility) and breaks between macOS versions. What is possible (v0.16): reading the default output's volume and mute through Core Audio listeners and showing the level in the wing for a moment after the person changes it. The system indicator still shows; brightness has no public read API on Apple displays.

@@ -86,7 +86,9 @@ final class Kizami {
     let volume = Volume()
     let agenda: Agenda
     let tempo: Tempo
+    let cidades = OutrasCidades()
     let claude: SessoesClaude
+    let entregas: Entregas
     let mac: Mac
     let interesses: Interesses
     let kanji: PonteKanji
@@ -102,7 +104,7 @@ final class Kizami {
     let fones: Fones
     let formulario = FormularioAjustes()
     let formularioInteresses = FormularioInteresses()
-    private var fontes: Fontes { Fontes(mural: mural, bandeja: bandeja, tocando: tocando, agenda: agenda, tempo: tempo, claude: claude, mac: mac,
+    private var fontes: Fontes { Fontes(mural: mural, bandeja: bandeja, tocando: tocando, agenda: agenda, tempo: tempo, cidades: cidades, claude: claude, mac: mac,
                                        interesses: interesses, kanji: kanji, cronometro: cronometro,
                                        copiados: copiados, espelho: espelho, lembretes: lembretes, volume: volume,
                                        personalizacao: personalizacao, atalhosApple: atalhosApple) }
@@ -114,6 +116,7 @@ final class Kizami {
         agenda = Agenda(mural: mural)
         tempo = Tempo(mural: mural)
         claude = SessoesClaude(mural: mural)
+        entregas = Entregas(mural: mural)
         mac = Mac(mural: mural)
         interesses = Interesses(mural: mural)
         kanji = PonteKanji(mural: mural)
@@ -147,9 +150,11 @@ final class Kizami {
             }
         }
         Correio.ouvir(mural) { [kanji] in kanji.acao(para: $0) }
+        Correio.ouvirEntregas(entregas)
         tocando.iniciar()
         volume.iniciar()  // só lê o volume da saída padrão
         tempo.iniciar()
+        cidades.iniciar()
         claude.iniciar()
         mac.iniciar()
         interesses.iniciar()
@@ -209,7 +214,7 @@ final class Kizami {
     /// o `SettingsLink` só funciona dentro das cenas do SwiftUI, e a ilha é um `NSHostingView` num painel.
     func abrirAjustes() {
         if ajustes == nil {
-            let raiz = AjustesView(tempo: tempo, agenda: agenda, mac: mac, interesses: interesses, formulario: formulario,
+            let raiz = AjustesView(tempo: tempo, cidades: cidades, agenda: agenda, mac: mac, interesses: interesses, formulario: formulario,
                                    formularioInteresses: formularioInteresses, copiados: copiados,
                                    downloads: downloads, github: github, lembretes: lembretes, fones: fones,
                                    personalizacao: personalizacao, atalhosApple: atalhosApple, login: login)

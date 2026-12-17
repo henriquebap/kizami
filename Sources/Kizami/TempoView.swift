@@ -105,3 +105,88 @@ struct TempoExpandido: View {
         }
     }
 }
+
+/// Outra cidade: a hora de lá em grande, que é o que se esquece; embaixo a temperatura e a diferença de fuso.
+struct WidgetCidade: View {
+    let cidade: OutraCidade
+    let estado: EstadoIlha
+
+    var body: some View {
+        Quadro(id: "cidade-\(cidade.lugar.nome)", estado: estado) {
+            // verbatim: o nome vem da API.
+            Cabeca(rotulo: Text(verbatim: Fuso.curto(cidade.lugar.nome)))
+            // Por minuto: o relógio de lá anda. Só existe com a ilha aberta.
+            TimelineView(.everyMinute) { contexto in
+                VStack(alignment: .leading, spacing: 0) {
+                    Valor {
+                        if let fuso = cidade.lugar.fusoHorario {
+                            Text(verbatim: contexto.date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: fuso)))
+                        } else if let previsao = cidade.previsao {
+                            Text(verbatim: Previsao.graus(previsao.temperatura))  // cidade guardada sem fuso: só o tempo
+                        }
+                        Spacer(minLength: 0)
+                        if let previsao = cidade.previsao {
+                            Image(systemName: previsao.simbolo).symbolRenderingMode(.multicolor).font(.system(size: 20))
+                        }
+                    }
+                    Detalhe { Text(verbatim: detalhe(contexto.date)) }
+                }
+            }
+        }
+        .help(Text(verbatim: [cidade.lugar.nome, cidade.previsao?.descricao].compactMap { $0 }.joined(separator: "\n")))
+    }
+
+    /// "8° · −2 h". Sem previsão ainda, só o fuso; sem fuso, a temperatura já está no valor.
+    private func detalhe(_ agora: Date) -> String {
+        guard let fuso = cidade.lugar.fusoHorario else {
+            return cidade.previsao.map { "↑\(Previsao.graus($0.maxima)) ↓\(Previsao.graus($0.minima))" } ?? ""
+        }
+        return [cidade.previsao.map { Previsao.graus($0.temperatura) }, Fuso.diferenca(fuso, de: .current, em: agora)]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+/// A seção dos Ajustes: as cidades guardadas, cada uma com o botão de tirar, e o campo para pôr outra.
+struct AjustesOutrasCidades: View {
+    let cidades: OutrasCidades
+    @Bindable var formulario: FormularioAjustes
+
+    var body: some View {
+        Section("Outras cidades") {
+            ForEach(cidades.cidades, id: \.lugar.nome) { cidade in
+                HStack {
+                    Text(verbatim: cidade.lugar.nome).lineLimit(1).truncationMode(.middle)  // verbatim: o nome vem da API
+                    Spacer()
+                    Button("Remover", systemImage: "minus.circle.fill") { cidades.remover(cidade.lugar) }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                }
+            }
+            if !cidades.cheia {
+                HStack {
+                    TextField("Adicionar cidade", text: $formulario.outraCidade).onSubmit(adicionar)
+                    Button("Adicionar", action: adicionar)
+                        .disabled(formulario.buscandoOutra || formulario.outraCidade.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            if formulario.naoAchouOutra {
+                Text("Não encontrei essa cidade, ou a rede falhou.").font(.caption).foregroundStyle(.secondary)
+            }
+            Text("Até duas: a hora de lá e a temperatura aparecem no Início, com a diferença para o seu fuso.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func adicionar() {
+        let nome = formulario.outraCidade.trimmingCharacters(in: .whitespaces)
+        guard !nome.isEmpty, !formulario.buscandoOutra else { return }
+        formulario.buscandoOutra = true
+        formulario.naoAchouOutra = false
+        Task {
+            let achou = await cidades.adicionar(nome)
+            formulario.buscandoOutra = false
+            formulario.naoAchouOutra = !achou
+            if achou { formulario.outraCidade = "" }
+        }
+    }
+}

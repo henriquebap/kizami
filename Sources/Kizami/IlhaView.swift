@@ -22,6 +22,7 @@ private enum Forma: Equatable {
     let tocando: TocandoAgora
     let agenda: Agenda
     let tempo: Tempo
+    let cidades: OutrasCidades
     let claude: SessoesClaude
     let mac: Mac
     let interesses: Interesses
@@ -136,6 +137,7 @@ extension Aba {
         tempo: f.tempo.previsao != nil,
         agenda: f.agenda.proximo != nil,
         eventosHoje: f.agenda.acesso == .permitido ? f.agenda.hoje.count : 0,
+        cidades: p.mostra(.hoje) ? f.cidades.cidades.count : 0,
         lembretes: f.lembretes.ligado ? f.lembretes.proximos.count : 0,
         interesse: p.mostra(.interesse) && !f.interesses.proximos.isEmpty,
         mac: p.mostra(.apps) && (!f.mac.emblemas.isEmpty || !f.mac.microfone.isEmpty || f.mac.camera || f.mac.bateria != nil),

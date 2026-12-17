@@ -202,7 +202,7 @@ struct Painel: Equatable, Sendable {
     }
 
     /// Um quadrado da grade.
-    enum Widget: String, CaseIterable, Hashable, Sendable { case tempo, agenda, sessoes, musica, timer, lembretes, interesse, mac }
+    enum Widget: String, CaseIterable, Hashable, Sendable { case tempo, agenda, cidade1, cidade2, sessoes, musica, timer, lembretes, interesse, mac }
 
     enum Fileira: Hashable, Sendable {
         case larga(Largo)
@@ -226,6 +226,8 @@ struct Painel: Equatable, Sendable {
         var agenda = false
         /// Os eventos que ainda faltam hoje, para a lista do cartão do dia.
         var eventosHoje = 0
+        /// As outras cidades (0 a 2). Fora do cartão do dia, que só tem o tempo daqui: entram mesmo com ele.
+        var cidades = 0
         var lembretes = 0
         var interesse = false
         var mac = false
@@ -260,6 +262,7 @@ struct Painel: Equatable, Sendable {
         var widgets: [Widget] = []
         if e.hoje && e.tempo && !dia { widgets.append(.tempo) }
         if e.hoje && e.agenda && !dia && !e.reuniao { widgets.append(.agenda) }
+        widgets += [Widget.cidade1, .cidade2].prefix(max(0, min(e.cidades, 2)))
         if e.sessoes > 0 && !e.precisaDeVoce { widgets.append(.sessoes) }
         if e.tocando && destaque != .musica { widgets.append(.musica) }
         if e.timer { widgets.append(.timer) }

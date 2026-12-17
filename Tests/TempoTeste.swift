@@ -100,6 +100,21 @@ import Foundation
     conferir("cidade com o estado", OpenMeteo.lugar(de: Data(
         #"{"results":[{"name":"Campinas","latitude":-22.9,"longitude":-47.06,"admin1":"São Paulo"}]}"#.utf8))?.nome,
              "Campinas, São Paulo")
+    conferir("guarda o fuso da busca", OpenMeteo.lugar(de: Data(
+        #"{"results":[{"name":"Varsóvia","latitude":52.23,"longitude":21.01,"timezone":"Europe/Warsaw"}]}"#.utf8))?.fusoHorario,
+             TimeZone(identifier: "Europe/Warsaw"))
+    conferir("fuso desconhecido fica de fora, a cidade não", OpenMeteo.lugar(de: Data(
+        #"{"results":[{"name":"X","latitude":1,"longitude":1,"timezone":"Lua/Base"}]}"#.utf8))?.fuso, nil as String?)
+    conferir("lugar guardado sem fuso ainda abre", (try? JSONDecoder().decode(Lugar.self, from: Data(
+        #"{"nome":"São Paulo","latitude":-23.5,"longitude":-46.6}"#.utf8)))?.nome, "São Paulo")
+    let sp = TimeZone(identifier: "America/Sao_Paulo")!
+    let novembro = Date(timeIntervalSince1970: 1_795_000_000), abril = Date(timeIntervalSince1970: 1_776_000_000)
+    conferir("Nova York em novembro: −2 h", Fuso.diferenca(TimeZone(identifier: "America/New_York")!, de: sp, em: novembro), "−2 h")
+    conferir("Nova York em abril (horário de verão lá): −1 h", Fuso.diferenca(TimeZone(identifier: "America/New_York")!, de: sp, em: abril), "−1 h")
+    conferir("Varsóvia em novembro: +4 h", Fuso.diferenca(TimeZone(identifier: "Europe/Warsaw")!, de: sp, em: novembro), "+4 h")
+    conferir("Índia: meia hora", Fuso.diferenca(TimeZone(identifier: "Asia/Kolkata")!, de: sp, em: novembro), "+8h30")
+    conferir("mesmo fuso", Fuso.diferenca(sp, de: sp, em: novembro), "mesmo fuso")
+    conferir("rótulo curto", Fuso.curto("Varsóvia, Voivodia da Mazóvia"), "Varsóvia")
     conferir("busca sem resultado", OpenMeteo.lugar(de: Data(#"{"generationtime_ms":0.08}"#.utf8)), nil)
     conferir("latitude impossível é descartada", OpenMeteo.lugar(de: Data(
         #"{"results":[{"name":"X","latitude":123,"longitude":0}]}"#.utf8)), nil)

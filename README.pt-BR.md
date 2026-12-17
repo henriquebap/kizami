@@ -58,6 +58,22 @@ De outro app, poste uma notificação distribuída com o nome `io.github.henriqu
 
 **O que chega é dado, nunca comando.** Qualquer processo do Mac pode enviar. O Kizami só exibe: tira os caracteres invisíveis e de direção, limita o tamanho e nunca interpreta Markdown. *Limpar a ilha*, no item do Kizami na barra de menus, tira tudo.
 
+## Pedidos (iFood e outros)
+
+O Kizami não lê notificações nem fala com o iFood. Quem passa o texto é uma automação do app Atalhos do macOS 27, que você cria uma vez:
+
+1. No Atalhos, crie uma automação com o gatilho **Quando eu receber uma notificação do app…** e escolha o iFood do iPhone. Deixe-a rodar sem perguntar.
+2. Adicione a ação **Texto** com o título e a mensagem da notificação, um por linha.
+3. Adicione **Executar Script do Shell**, com esse texto como entrada e a entrada passada **como argumentos**:
+
+```bash
+/Applications/Kizami.app/Contents/MacOS/Kizami entrega --app iFood --texto "$1"
+```
+
+Use `"$1"` e nunca a variável do Atalhos dentro do script: colado ali, o texto da notificação seria executado como comando.
+
+A ilha mostra a etapa (confirmado, em preparo, saiu para entrega, chegando, atrasado, entregue, cancelado), com o anel de progresso e o texto da notificação. Quando o texto traz o horário previsto ("20:15", "entre 20:05 e 20:25", "em 10 min"), o anel avança a cada minuto até ele, a ilha mostra quanto falta e avisa se passar da previsão. Sem horário no texto, acrescente `--minutos 45` (quanto um pedido seu costuma levar): o anel anda por essa estimativa, sem mostrar horário nem avisar atraso. A posição do entregador não está disponível: o iFood só a mostra para a conta logada. O que não é etapa, como um cupom, entra na lista sem fazer a ilha descer. Para outro app, crie outra automação e troque o `--app`.
+
 ## Tocando agora
 
 Quando um player ou navegador está tocando som, a ilha fechada mostra a capa (ou o ícone do app) e barras animadas; com o mouse em cima, mostra o título, o artista e o app. Título e artista vêm das notificações que o Music e o Spotify publicam sozinhos (sem permissão). A capa é pedida ao player por AppleScript: na primeira vez, o macOS pergunta se o Kizami pode controlar o Music ou o Spotify. Negando, a ilha mostra o ícone do app.
@@ -129,6 +145,7 @@ Só a aba escolhida mostra o nome; as outras mostram o ícone (o nome aparece co
 A ilha aberta começa com uma faixa do dia:
 - **Próximo evento** dos seus calendários (EventKit), com aviso 15 minutos antes e na hora de começar. Quando o evento tem link de Meet, Zoom, Teams, FaceTime ou Whereby, o botão **Entrar** abre a reunião. Na primeira vez o macOS pede acesso aos Calendários; negado, a faixa só deixa o evento de fora.
 - **Tempo** da cidade que você digita em **Ajustes… › Tempo**, do [Open-Meteo](https://open-meteo.com) (sem chave nem conta), atualizado a cada 15 minutos. Quando vem chuva na próxima hora (a precipitação de 15 em 15 minutos do Open-Meteo), um aviso "Chuva às 14:30" aparece uma vez por chuva, e o chip do tempo mostra um guarda-chuva com a hora. No Brasil essa série é interpolada da previsão de hora em hora, então a hora é aproximada.
+- **Outras cidades** (até duas, em **Ajustes… › Outras cidades**): um widget no Início para cada uma, com a hora de lá, a temperatura e a diferença para o seu fuso ("−2 h"), já com o horário de verão. O fuso vem da busca de cidades do Open-Meteo; a temperatura é atualizada a cada 30 minutos.
 
 O chip do tempo mostra a data de hoje ao lado da temperatura, no idioma do Mac. **Clique no chip da agenda** para expandir: uma faixa da semana com um ponto em cada dia que tem evento (ou o mês inteiro), e todos os eventos do dia que você escolher.
 
