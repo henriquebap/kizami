@@ -41,6 +41,10 @@ import Foundation
              Painel(E(timer: true, interesse: true, mac: true)).fileiras, [.larga(.dia(eventos: 0)), .dupla(.timer, .interesse), .sozinha(.mac)])
     conferir("lembretes acabaram: o Mac ganha o timer de par, não a fileira toda",
              Painel(E(sessoes: 1, interesse: true, mac: true)).fileiras, [.larga(.dia(eventos: 0)), .dupla(.sessoes, .interesse), .dupla(.mac, .timer)])
+    conferir("duas cidades: um par, mesmo com o cartão do dia",
+             Painel(E(tempo: true, cidades: 2)).fileiras, [.larga(.dia(eventos: 0)), .dupla(.cidade1, .cidade2)])
+    conferir("uma cidade ao lado do tempo daqui",
+             Painel(E(tocando: true, tempo: true, cidades: 1)).fileiras, [.larga(.musica), .dupla(.tempo, .cidade1)])
     conferir("bandeja no fim", Painel(E(hoje: false, bandeja: true)).fileiras, [.larga(.bandeja)])
     conferir("altura: destaque, dupla e o espaço entre eles",
              Painel(E(tocando: true, tempo: true, agenda: true)).altura, Painel.altura(.musica) + Painel.espaco + Painel.alturaWidget)
@@ -368,6 +372,7 @@ import Foundation
         testarAtalhosApple()
         testarLembretes()
         testarFones()
+        testarEntrega()
         if falhas > 0 { exit(1) }
     }
 }

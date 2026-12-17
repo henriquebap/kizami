@@ -58,6 +58,22 @@ From another app, post a distributed notification named `io.github.henriquebap.k
 
 **What arrives is data, never a command.** Any process on the Mac can post one. Kizami only displays it: cleaned of invisible and direction characters, length-limited and never parsed as Markdown. *Clear the Island*, in Kizami's menu bar item, removes everything.
 
+## Orders (iFood and others)
+
+Kizami doesn't read notifications or talk to iFood. An automation in macOS 27's Shortcuts app passes the text along, and you create it once:
+
+1. In Shortcuts, create an automation with the **When I receive a notification from…** trigger and pick the iPhone's iFood. Let it run without asking.
+2. Add a **Text** action with the notification's title and message, one per line.
+3. Add **Run Shell Script**, with that text as the input, passed **as arguments**:
+
+```bash
+/Applications/Kizami.app/Contents/MacOS/Kizami entrega --app iFood --texto "$1"
+```
+
+Use `"$1"`, never the Shortcuts variable inside the script: pasted there, the notification's text would run as a command.
+
+The island shows the stage (confirmed, being prepared, out for delivery, arriving, delayed, delivered, cancelled), with the progress ring and the notification's text. When the text carries the expected time ("20:15", "entre 20:05 e 20:25", "em 10 min"), the ring moves every minute towards it, the island shows how long is left and tells you if the time passes. With no time in the text, add `--minutos 45` (how long your orders usually take): the ring follows that estimate, without showing a time or a late notice. The courier's position isn't available: iFood only shows it to the signed-in account. Stages and times are recognized in Portuguese only. Anything else, such as a coupon, joins the list without dropping the island. For another app, create another automation and change `--app`.
+
 ## Now playing
 
 When a player or browser is playing sound, the closed island shows its artwork (or the app's icon) and moving bars; hovered, it shows the title, the artist and the app. Title and artist come from the notifications Music and Spotify post on their own (no permission). The artwork is asked from the player through AppleScript: the first time, macOS asks whether Kizami may control Music or Spotify. Say no and the island shows the app's icon instead.
@@ -129,6 +145,7 @@ Only the chosen tab shows its name; the others show their icon (hover for the na
 The open island starts with a strip for the day:
 - **Next event** from your calendars (EventKit), with a reminder 15 minutes before and when it starts. When the event has a Meet, Zoom, Teams, FaceTime or Whereby link, a **Join** button opens it. macOS asks for access to Calendars the first time; say no and the strip just leaves the event out.
 - **Weather** for the city you type in **Settings… › Weather**, from [Open-Meteo](https://open-meteo.com) (no key, no account), refreshed every 15 minutes. When rain is coming in the next hour (Open-Meteo's 15-minute precipitation), a "Rain at 14:30" notice shows once per rain episode, and the weather chip shows an umbrella with the time. In Brazil that series is interpolated from the hourly forecast, so the time is approximate.
+- **Other cities** (up to two, in **Settings… › Other cities**): a Home widget each with the local time there, the temperature and the difference from your time zone ("−2 h"), daylight saving included. The time zone comes from Open-Meteo's city search; the temperature refreshes every 30 minutes.
 
 The weather chip shows today's date next to the temperature, in your Mac's language. **Click the calendar chip** to expand it: a week strip with a dot on each day that has events (or the whole month), and every event of the day you pick.
 

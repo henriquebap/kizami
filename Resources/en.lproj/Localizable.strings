@@ -41,6 +41,10 @@
 "Buscar" = "Search";
 "Não encontrei essa cidade, ou a rede falhou." = "Couldn't find that city, or the network failed.";
 "Esquecer a cidade" = "Forget the city";
+"Outras cidades" = "Other cities";
+"Adicionar cidade" = "Add city";
+"Até duas: a hora de lá e a temperatura aparecem no Início, com a diferença para o seu fuso." = "Up to two: their local time and temperature show on Home, with the difference from your time zone.";
+"mesmo fuso" = "same time";
 "Agenda" = "Calendar";
 "O próximo evento aparece na ilha, com um aviso 15 minutos antes." = "Your next event shows on the island, with a reminder 15 minutes before.";
 "O Kizami pede acesso aos Calendários ao abrir." = "Kizami asks for access to Calendars when it opens.";
@@ -327,3 +331,14 @@
 /* v0.19: widgets que expandem no lugar */
 "1 sessão" = "1 session";
 "%lld sessões" = "%lld sessions";
+
+/* v0.21: etapas de um pedido (Kizami entrega) */
+"Pedido atrasado" = "Order delayed";
+"Pedido cancelado" = "Order cancelled";
+"Pedido chegando" = "Order arriving";
+"Pedido confirmado" = "Order confirmed";
+"Pedido em preparo" = "Order being prepared";
+"Pedido entregue" = "Order delivered";
+"Saiu para entrega" = "Out for delivery";
+"Passou da previsão" = "Past the expected time";
+"%@ · era para %@" = "%1$@ · expected at %2$@";

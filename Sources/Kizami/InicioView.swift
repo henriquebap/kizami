@@ -48,6 +48,9 @@ struct InicioEmGrade: View {
     @ViewBuilder private func widget(_ w: Painel.Widget) -> some View {
         switch w {
         case .tempo: WidgetTempo(tempo: fontes.tempo, estado: estado, espaco: espaco) { alternar(.tempo) }
+        case .cidade1, .cidade2:
+            let i = w == .cidade1 ? 0 : 1
+            if fontes.cidades.cidades.indices.contains(i) { WidgetCidade(cidade: fontes.cidades.cidades[i], estado: estado) }
         case .agenda: WidgetAgenda(agenda: fontes.agenda, estado: estado, espaco: espaco) { alternar(.agenda) }
         case .sessoes: WidgetSessoes(sessoes: fontes.claude, estado: estado, espaco: espaco) { alternar(.claude) }
         case .musica: WidgetMusica(tocando: fontes.tocando, estado: estado, espaco: espaco) { alternar(.musica) }

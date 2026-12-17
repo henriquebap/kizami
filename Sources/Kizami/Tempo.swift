@@ -125,6 +125,10 @@ struct Lugar: Codable, Equatable, Sendable {
     let nome: String
     let latitude: Double
     let longitude: Double
+    /// O fuso IANA da busca ("Europe/Warsaw"), para a hora das outras cidades. Nil no lugar guardado antes da v0.19.
+    var fuso: String? = nil
+
+    var fusoHorario: TimeZone? { fuso.flatMap(TimeZone.init(identifier:)) }
 
     var valido: Bool {
         !nome.isEmpty && nome.count <= 100 && (-90...90).contains(latitude) && (-180...180).contains(longitude)
@@ -178,6 +182,7 @@ enum OpenMeteo {
             let latitude: Double
             let longitude: Double
             let admin1: String?
+            let timezone: String?
         }
         let results: [Resultado]?
     }
@@ -276,9 +281,24 @@ enum OpenMeteo {
         guard let r = try? JSONDecoder().decode(RespostaBusca.self, from: dados), let primeiro = r.results?.first,
               primeiro.latitude.isFinite, primeiro.longitude.isFinite else { return nil }
         let estado = primeiro.admin1.flatMap { $0.isEmpty || $0 == primeiro.name ? nil : $0 }
+        // Fuso que o macOS não conhece fica de fora: a cidade vale para o tempo, só sem a hora.
+        let fuso = primeiro.timezone.flatMap { TimeZone(identifier: $0) == nil ? nil : $0 }
         let lugar = Lugar(nome: [primeiro.name, estado].compactMap { $0 }.joined(separator: ", "),
-                          latitude: primeiro.latitude, longitude: primeiro.longitude)
+                          latitude: primeiro.latitude, longitude: primeiro.longitude, fuso: fuso)
         return lugar.valido ? lugar : nil
+    }
+
+    /// A cidade com esse nome. Nil se não achou ou se a rede falhou.
+    static func buscar(_ nome: String) async -> Lugar? {
+        let nome = nome.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !nome.isEmpty, nome.count <= 100, let url = urlBusca(nome) else { return nil }
+        let inicio = ContinuousClock.now
+        guard let dados = await baixar(url), let lugar = lugar(de: dados) else {
+            registro.notice("tempo: cidade não encontrada ou sem rede (\(ContinuousClock.now - inicio, privacy: .public))")
+            return nil
+        }
+        registro.info("tempo: cidade encontrada (\(ContinuousClock.now - inicio, privacy: .public))")
+        return lugar
     }
 
     /// Só HTTPS para um dos dois hosts, também depois de redirecionamento; status 200; tamanho com teto.
@@ -315,7 +335,7 @@ enum OpenMeteo {
     /// limite do Open-Meteo sem chave.
     private static let intervalo: Duration = .seconds(15 * 60)
     /// Sem rede por mais tempo que isso, a temperatura de antes já engana mais do que ajuda.
-    private static let validade: TimeInterval = 3 * 60 * 60
+    static let validade: TimeInterval = 3 * 60 * 60
 
     private(set) var previsao: Previsao?
     /// O nome do lugar para mostrar (nos Ajustes e na dica do chip).
@@ -360,14 +380,7 @@ enum OpenMeteo {
 
     /// Procura a cidade e passa a usá-la. Falso se não achou ou se a rede falhou; aí o lugar de antes continua.
     func trocarCidade(_ nome: String) async -> Bool {
-        let nome = nome.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !nome.isEmpty, nome.count <= 100, let url = OpenMeteo.urlBusca(nome) else { return false }
-        let inicio = ContinuousClock.now
-        guard let dados = await OpenMeteo.baixar(url), let novo = OpenMeteo.lugar(de: dados) else {
-            registro.notice("tempo: cidade não encontrada ou sem rede (\(ContinuousClock.now - inicio, privacy: .public))")
-            return false
-        }
-        registro.info("tempo: cidade encontrada (\(ContinuousClock.now - inicio, privacy: .public))")
+        guard let novo = await OpenMeteo.buscar(nome) else { return false }
         if let json = try? JSONEncoder().encode(novo) { UserDefaults.standard.set(json, forKey: Self.chaveLocal) }
         lugar = novo
         local = novo.nome
@@ -435,5 +448,108 @@ enum OpenMeteo {
             registro.notice("tempo: previsão indisponível (\(ContinuousClock.now - inicio, privacy: .public))")
             if let velha = previsao, Date.now.timeIntervalSince(velha.obtida) > Self.validade { previsao = nil }
         }
+    }
+}
+
+/// Uma cidade além da sua: a hora de lá e, quando já chegou, o tempo.
+struct OutraCidade: Equatable, Sendable {
+    let lugar: Lugar
+    var previsao: Previsao?
+}
+
+enum Fuso {
+    /// "−2 h", "+4 h", "+5h30" (Índia): quanto o relógio de lá está à frente do daqui em `data`. Na data, e não uma
+    /// vez só, porque o horário de verão de cada lado muda a conta (Nova York é −2 h em novembro e −1 h em abril).
+    static func diferenca(_ fuso: TimeZone, de local: TimeZone, em data: Date) -> String {
+        let segundos = fuso.secondsFromGMT(for: data) - local.secondsFromGMT(for: data)
+        guard segundos != 0 else { return String(localized: "mesmo fuso") }
+        let sinal = segundos > 0 ? "+" : "−"
+        let horas = abs(segundos) / 3600, minutos = abs(segundos) % 3600 / 60
+        return minutos == 0 ? "\(sinal)\(horas) h" : "\(sinal)\(horas)h\(minutos)"
+    }
+
+    /// "Varsóvia" de "Varsóvia, Voivodia da Mazóvia": o rótulo do widget tem meia largura.
+    static func curto(_ nome: String) -> String {
+        nome.split(separator: ",").first.map(String.init) ?? nome
+    }
+}
+
+/// As outras cidades dos Ajustes (até duas): a hora no fuso de lá e a temperatura. Sem aviso de chuva: a chuva
+/// de outra cidade não muda o que a pessoa faz aqui.
+@MainActor @Observable final class OutrasCidades {
+    static let chave = "tempo.outras"
+    // ponytail: duas, um par na grade. Mais pediria outra forma (uma lista), não mais quadrados.
+    static let maximo = 2
+    /// Só a temperatura: não precisa da pressa de 15 min do aviso de chuva.
+    private static let intervalo: Duration = .seconds(30 * 60)
+
+    private(set) var cidades: [OutraCidade] = []
+    @ObservationIgnored private var ciclo: Task<Void, Never>?
+    @ObservationIgnored private var despertar: (any NSObjectProtocol)?
+
+    var cheia: Bool { cidades.count >= Self.maximo }
+
+    func iniciar() {
+        let guardados = UserDefaults.standard.data(forKey: Self.chave)
+            .flatMap { try? JSONDecoder().decode([Lugar].self, from: $0) } ?? []
+        cidades = guardados.filter(\.valido).prefix(Self.maximo).map { OutraCidade(lugar: $0) }
+        despertar = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.agendar(daqui: .seconds(10)) }
+        }
+        agendar(daqui: .zero)
+    }
+
+    /// Procura e acrescenta. Falso se não achou, se a rede falhou ou se já tem duas; a mesma cidade de novo não duplica.
+    func adicionar(_ nome: String) async -> Bool {
+        guard !cheia, let nova = await OpenMeteo.buscar(nome) else { return false }
+        if cidades.contains(where: { $0.lugar.nome == nova.nome }) { return true }
+        guard !cheia else { return false }  // outra busca pode ter enchido enquanto esta vinha
+        cidades.append(OutraCidade(lugar: nova))
+        guardar()
+        agendar(daqui: .zero)
+        return true
+    }
+
+    func remover(_ lugar: Lugar) {
+        cidades.removeAll { $0.lugar == lugar }
+        guardar()
+        if cidades.isEmpty { ciclo?.cancel() }
+    }
+
+    private func guardar() {
+        if let json = try? JSONEncoder().encode(cidades.map(\.lugar)) { UserDefaults.standard.set(json, forKey: Self.chave) }
+    }
+
+    private func agendar(daqui espera: Duration) {
+        ciclo?.cancel()
+        guard !cidades.isEmpty else { return }
+        ciclo = Task { [weak self] in
+            var espera = espera
+            while true {
+                try? await Task.sleep(for: espera)
+                guard !Task.isCancelled, let self else { return }
+                await self.atualizar()
+                espera = OutrasCidades.intervalo
+            }
+        }
+    }
+
+    // ponytail: reusa a URL da cidade principal, que pede também as horas e a chuva de 15 min (uns 2 KB a mais).
+    private func atualizar() async {
+        var obtidas = 0
+        for lugar in cidades.map(\.lugar) {
+            guard let url = OpenMeteo.urlPrevisao(lugar) else { continue }
+            let nova = await OpenMeteo.baixar(url).flatMap { OpenMeteo.previsao(de: $0, obtida: .now) }
+            // A pessoa pode ter removido a cidade enquanto a resposta vinha.
+            guard let i = cidades.firstIndex(where: { $0.lugar == lugar }) else { continue }
+            if let nova {
+                cidades[i].previsao = nova
+                obtidas += 1
+            } else if let velha = cidades[i].previsao, Date.now.timeIntervalSince(velha.obtida) > Tempo.validade {
+                cidades[i].previsao = nil
+            }
+        }
+        registro.info("cidades: \(obtidas, privacy: .public) de \(self.cidades.count, privacy: .public) previsões obtidas")
     }
 }

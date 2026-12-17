@@ -4,6 +4,7 @@ import Foundation
 /// O que a linha de comando pediu.
 enum Pedido: Equatable {
     case enviar(Atividade)
+    case entrega(MensagemEntrega)
     case remover(String)
     case limpar
 }
@@ -13,6 +14,7 @@ enum Pedido: Equatable {
 enum Comando {
     private static let opcoes: [String: Set<String>] = [
         "enviar": ["titulo", "detalhe", "simbolo", "cor", "id", "expira", "prioridade", "progresso"],
+        "entrega": ["app", "texto", "minutos"],
         "remover": ["id"],
         "limpar": [],
     ]
@@ -20,12 +22,15 @@ enum Comando {
     static let ajuda = """
         uso: Kizami enviar --titulo TEXTO [--detalhe TEXTO] [--simbolo SF_SYMBOL] [--cor COR] [--id ID] [--expira SEGUNDOS]
                            [--prioridade baixa|normal|alta|urgente] [--progresso 0-1]
+             Kizami entrega --app NOME --texto TEXTO [--minutos 1-180]
              Kizami remover --id ID
              Kizami limpar
         cores: \(Atividade.cores.sorted().joined(separator: ", "))
         --expira 0 deixa a atividade na ilha até "remover"; sem --expira, some em \(Int(Atividade.expiraPadrao)) s.
         --prioridade ordena a ilha (a mais alta primeiro); baixa entra sem descer como aviso. Sem ela, normal.
         --progresso desenha um anel em volta do ícone; reenviar com o mesmo --id e --titulo só move o anel.
+        entrega lê a etapa do pedido no texto da notificação de um app de entregas; o que não é etapa entra sem descer.
+        --minutos é quanto o pedido costuma levar, para o anel andar quando o texto não traz o horário.
         """
 
     /// nil quando falta algo ou sobra uma opção desconhecida: um erro de digitação não pode passar calado.
@@ -50,6 +55,10 @@ enum Comando {
             return .enviar(Atividade(id: valores["id"] ?? UUID().uuidString, titulo: titulo, detalhe: valores["detalhe"],
                                      simbolo: valores["simbolo"], cor: valores["cor"], expira: numeros["expira"],
                                      prioridade: valores["prioridade"], progresso: numeros["progresso"]))
+        case "entrega":
+            guard let app = valores["app"], let texto = valores["texto"] else { return nil }
+            let minutos = valores["minutos"].map { Int($0) ?? 0 }  // o que não é número cai fora da faixa aceita
+            return MensagemEntrega(app: app, texto: texto, minutos: minutos).validar().map(Pedido.entrega)
         case "remover":
             return valores["id"].map(Pedido.remover)
         default:
@@ -82,14 +91,33 @@ enum Correio {
     static let remover = Notification.Name(prefixo + "remover")
     static let limpar = Notification.Name(prefixo + "limpar")
     static let claude = Notification.Name(prefixo + "claude")
+    static let entrega = Notification.Name(prefixo + "entrega")
 
     static func postar(_ pedido: Pedido) {
         let (nome, objeto): (Notification.Name, String?) = switch pedido {
-        case .enviar(let atividade): (enviar, (try? JSONEncoder().encode(atividade)).flatMap { String(data: $0, encoding: .utf8) })
+        case .enviar(let atividade): (enviar, json(atividade))
+        case .entrega(let mensagem): (entrega, json(mensagem))
         case .remover(let id): (remover, id)
         case .limpar: (limpar, nil)
         }
         DistributedNotificationCenter.default().postNotificationName(nome, object: objeto, userInfo: nil, deliverImmediately: true)
+    }
+
+    private static func json(_ valor: some Encodable) -> String? {
+        (try? JSONEncoder().encode(valor)).flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    @MainActor static func ouvirEntregas(_ entregas: Entregas) {
+        DistributedNotificationCenter.default().addObserver(forName: entrega, object: nil, queue: .main) { aviso in
+            let dados = (aviso.object as? String).flatMap { $0.utf8.count <= 4096 ? Data($0.utf8) : nil }
+            MainActor.assumeIsolated {
+                guard let mensagem = dados.flatMap({ try? JSONDecoder().decode(MensagemEntrega.self, from: $0) })?.validar() else {
+                    registro.notice("entrega: mensagem descartada")
+                    return
+                }
+                entregas.receber(mensagem)
+            }
+        }
     }
 
     /// `acao`: um clique que o próprio Kizami decide dar a uma atividade de fora, olhando só o id e o estado,

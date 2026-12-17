@@ -11,7 +11,7 @@ Kizami is a menu-bar-only macOS app that draws a black island around the MacBook
 ```bash
 make app      # build/Kizami.app (swiftc only; signed with the local "Kanji Dev" certificate when present, so permissions survive rebuilds)
 make install  # /Applications/Kizami.app
-make teste    # pure rules: Geometria, Comando, Atividade, Som, Volume, Agenda, Tempo, Claude, Mac, Interesses, Placar, Cronometro, Copiados, Espelho, Downloads, GitHub, Personalizacao, AtalhosApple, Lembretes, Fones
+make teste    # pure rules: Geometria, Comando, Atividade, Som, Volume, Agenda, Tempo, Claude, Mac, Interesses, Placar, Cronometro, Copiados, Espelho, Downloads, GitHub, Personalizacao, AtalhosApple, Lembretes, Fones, Entrega
 ```
 
 **Constraints:**
@@ -43,9 +43,10 @@ make install && /Applications/Kizami.app/Contents/MacOS/Kizami enviar --titulo t
 | `Player.swift` | Music and Spotify through `osascript`: media commands (`Controle`), artwork (`Capa`: Music bytes to a temp file, Spotify URL from `*.scdn.co`; its average colour as an accent, `Capa.destaque`), the player position and seeking (`Progresso`), the runner with a timeout (`AppleScript`) |
 | `Volume.swift` | The default output's volume and mute, read only, through Core Audio listeners; `naAsa` (1.5 s after the person changes it, turned off by one scheduled Task) |
 | `Correio.swift` | CLI parsing (`Comando`, including `Kizami claude` for Claude Code hooks) and the distributed notifications (`Correio`) |
+| `Entrega.swift` | Orders (iFood and others): stage and expected time from a notification's text, passed by the person's Shortcuts automation to `Kizami entrega` (pure: `Entrega`, `PedidoEmCurso`); `Entregas` keeps one order per app and moves the ring once a minute. Outside content: no click, never over full screen |
 | `Claude.swift`, `ClaudeView.swift` | Claude Code sessions: hook events → session states, expiry, the "needs you" alert, the open-island section, the session list expanded from the widget (`SessoesExpandidas`), the click that selects the session's tab in Terminal / iTerm2 (`AbaDoTerminal`) |
 | `Agenda.swift`, `AgendaView.swift` | Calendar (EventKit): next event, meeting-link allowlist, 15-min / starting reminders, the "Today" chip, the expanded week / month (`Calendario`, `AgendaExpandida`) |
-| `Tempo.swift`, `TempoView.swift` | Weather from Open-Meteo for the city in Settings: fetch + validation, WMO code → symbol, the "Today" chip, the next hours expanded from the widget (`TempoExpandido`) |
+| `Tempo.swift`, `TempoView.swift` | Weather from Open-Meteo for the city in Settings: fetch + validation, WMO code → symbol, the "Today" chip, the next hours expanded from the widget (`TempoExpandido`); the other cities (`OutrasCidades`, up to 2: local time from the search's IANA zone, `Fuso.diferenca`) and their Home widgets |
 | `Interesses.swift`, `InteressesView.swift` | Interests: ESPN schedules (teams, F1, IndyCar, NASCAR), F2 / WEC / IMSA from fixed public ICS feeds (`Categoria`) and ICS feeds the person adds, the week / day-before / 1-hour reminders, the open-island row, the next events of a source expanded from the box (`InteresseExpandido`) and its Settings section |
 | `Placar.swift` | Live scores (up to 2 games) and the F1 top 3: ESPN scoreboard parsing and validation, when to poll, which one the wings show |
 | `Cronometro.swift`, `CronometroView.swift` | Timer / pomodoro: the countdown, the focus → break cycle, Do Not Disturb during focus (opt-in, two shortcuts the person creates, run through `AtalhosApple.executar`), the Timer tab and the countdown in the closed wings |
